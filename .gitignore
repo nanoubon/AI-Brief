@@ -3,3 +3,7 @@
 .swiftpm/
 build/
 xcuserdata/
+target/
+node_modules/
+app/src-tauri/gen/
+app/dist/
