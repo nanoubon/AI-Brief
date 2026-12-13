@@ -1,7 +1,7 @@
 // UI state for the whole app (port of Swift NewsStore's UI half). The backend owns data + I/O.
 import { openUrl } from '@tauri-apps/plugin-opener';
 import * as api from './api';
-import { CATEGORY_NAMES, countArticles, filterArticles, type Appearance, type LayoutMode, type SortOrder } from './feed';
+import { TRANSLATE_LANGUAGES, CATEGORY_NAMES, countArticles, filterArticles, translatableTexts, withTranslatedTexts, type Appearance, type LayoutMode, type SortOrder } from './feed';
 import type { BookmarkSnapshot, NewsArticle, NewsCategory, NewsSource, ReaderDocument, SyncStatus } from './types';
 
 // Same names the Swift app used in UserDefaults.
@@ -40,6 +40,10 @@ class Store {
   searchQuery = $state(''); // debounced copy of searchInput
   selected = $state.raw<NewsArticle | null>(null);
   doc = $state.raw<ReaderDocument | null>(null);
+  translated = $state.raw<ReaderDocument | null>(null);
+  translating = $state(false);
+  translateError = $state<string | null>(null);
+  translateTarget = $state(pref('translateTarget', 'th', oneOf(...TRANSLATE_LANGUAGES.map(([c]) => c))));
   loadingReader = $state(false);
   settingsOpen = $state(false);
   settingsTab = $state<'appearance' | 'sources'>('appearance');
@@ -70,6 +74,7 @@ class Store {
     $effect.root(() => {
       $effect(() => save('appearance', this.appearance));
       $effect(() => save('layoutMode', this.layoutMode));
+      $effect(() => save('translateTarget', this.translateTarget));
       $effect(() => save('sortOrder', this.sortOrder));
       $effect(() => save('readerFontSize', this.readerFontSize));
       $effect(() => save('reduceMotionOverride', this.reduceMotion));
@@ -130,7 +135,8 @@ class Store {
 
   async select(article: NewsArticle) {
     this.selected = article;
-    this.doc = null;
+    this.doc = this.translated = null;
+    this.translateError = null;
     this.loadingReader = true;
     const token = ++this.#readerToken;
     if (!this.readIds.has(article.id)) this.setRead([article.id], true);
@@ -144,9 +150,25 @@ class Store {
     }
   }
 
+  async translate() {
+    const doc = this.doc;
+    if (!doc || this.translating) return;
+    const token = this.#readerToken;
+    this.translating = true;
+    this.translateError = null;
+    try {
+      const texts = await api.translateTexts(this.translateTarget, translatableTexts(doc));
+      if (token === this.#readerToken) this.translated = withTranslatedTexts(doc, texts);
+    } catch (e) {
+      if (token === this.#readerToken) this.translateError = String(e);
+    } finally {
+      this.translating = false;
+    }
+  }
+
   closeReader() {
     this.#readerToken++;
-    this.selected = this.doc = null;
+    this.selected = this.doc = this.translated = null;
     this.loadingReader = false;
   }
 

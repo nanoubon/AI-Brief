@@ -1,13 +1,14 @@
 <script lang="ts">
   import { store } from './store.svelte';
-  import { CATEGORY_SHORT } from './feed';
+  import { CATEGORY_SHORT, TRANSLATE_LANGUAGES } from './feed';
   import type { NewsArticle } from './types';
   import Icon from './Icon.svelte';
 
   let { article }: { article: NewsArticle } = $props();
   let heroFailed = $state(false);
 
-  const doc = $derived(store.doc);
+  const original = $derived(store.doc);
+  const doc = $derived(store.translated ?? original);
   const brand = $derived(store.brand.get(article.sourceID) ?? `var(--cat-${article.category})`);
   const hero = $derived(article.imageURL ?? doc?.heroImageUrl);
   const isRead = $derived(store.readIds.has(article.id));
@@ -23,6 +24,18 @@
       <button class="icon-btn" title="Larger text" aria-label="Larger text" disabled={store.readerFontSize >= 23} onclick={() => store.readerFontSize++}>A+</button>
     </span>
     <span class="grow" data-tauri-drag-region></span>
+    {#if original?.extractionSucceeded}
+      <span class="pill cluster">
+        <select aria-label="Translate to" bind:value={store.translateTarget} disabled={store.translating} onchange={() => (store.translated = null)}>
+          {#each TRANSLATE_LANGUAGES as [code, name] (code)}<option value={code}>{name}</option>{/each}
+        </select>
+        {#if store.translated}
+          <button class="pill" onclick={() => (store.translated = null)}>Show original</button>
+        {:else}
+          <button class="pill" disabled={store.translating} onclick={() => store.translate()}>{store.translating ? 'Translating…' : 'Translate'}</button>
+        {/if}
+      </span>
+    {/if}
     <button class="pill icon" class:active={isSaved} title={isSaved ? 'Remove bookmark (⌘B)' : 'Bookmark (⌘B)'} aria-label={isSaved ? 'Remove bookmark' : 'Bookmark'} aria-pressed={isSaved}
       onclick={() => store.toggleBookmark(article)}><Icon name="bookmark" filled={isSaved} /></button>
     <button class="pill" title={isRead ? 'Mark as unread' : 'Mark as read'} onclick={() => store.setRead([article.id], !isRead)}>
@@ -41,7 +54,8 @@
         <span class="grow"></span>
         <Icon name="book" size={12} /> {doc?.estimatedReadMinutes ?? article.estimatedReadMinutes} min read
       </div>
-      <h1>{article.title}</h1>
+      <h1>{store.translated?.title ?? article.title}</h1>
+      {#if store.translateError}<p class="notice">{store.translateError}</p>{/if}
       <div class="meta row">
         {#if doc?.byline ?? article.author}<span>By {doc?.byline ?? article.author}</span> ·{/if}
         <span>{date}</span>
@@ -113,7 +127,7 @@
   .content { max-width: 680px; margin: 0 auto; padding: 22px 28px 64px; display: flex; flex-direction: column; gap: 14px; user-select: text; -webkit-user-select: text; cursor: auto; }
   .row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .row b { color: var(--text); font-weight: 600; }
-  .cat { font-size: 10px; letter-spacing: 1px; font-weight: 600; text-transform: uppercase; color: var(--text-2); }
+  .cat { font-size: 11px; letter-spacing: 1px; font-weight: 600; text-transform: uppercase; color: var(--text-2); }
   h1 { margin: 0; font: 600 31px/1.2 var(--serif); letter-spacing: -0.2px; }
   .hero { width: 100%; max-height: 360px; object-fit: cover; border-radius: var(--r-md); border: 0.9px solid var(--border); }
   hr { width: 100%; border: 0; border-top: 1px solid var(--divider); margin: 4px 0; }

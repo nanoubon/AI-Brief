@@ -19,7 +19,7 @@
 </script>
 
 <article class="card" class:list class:selected={isSelected} class:read={isRead} bind:this={el}>
-  <button class="open" onclick={() => store.select(article)} aria-label={article.title}>
+  <button class="open" onclick={() => store.select(article)} aria-label={isRead ? article.title : `Unread: ${article.title}`}>
     <div class="thumb" style:--brand={brand}>
       {#if article.imageURL && !imageFailed}
         <img src={article.imageURL} alt="" loading="lazy" onerror={() => (imageFailed = true)} />
@@ -78,7 +78,7 @@
   .top, .foot { display: flex; align-items: center; gap: 6px; }
   .spacer { flex: 1; }
   .cat {
-    font-size: 10px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; padding: 2px 7px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; padding: 2px 7px; border-radius: 999px;
     background: color-mix(in srgb, var(--cat) 14%, transparent); color: var(--cat-text);
   }
   h3 { margin: 0; font: 600 16.5px/1.3 var(--serif); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

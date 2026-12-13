@@ -143,6 +143,7 @@
   .pills button.active { background: color-mix(in srgb, var(--cat) 22%, transparent); color: var(--text); font-weight: 600; }
   .grow { flex: 1; align-self: stretch; }
   .search { width: clamp(140px, 24vw, 260px); }
+  .search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
   .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; }
   .search input::-webkit-search-cancel-button { display: none; }
   .x { display: inline-grid; place-items: center; border: 0; background: none; padding: 2px; color: var(--muted); }

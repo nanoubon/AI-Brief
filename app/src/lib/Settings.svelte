@@ -157,7 +157,8 @@
   .add { display: flex; align-items: flex-end; gap: 10px; }
   .field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
   .field.grow { flex: 1; }
-  .field input, .field select { height: 30px; padding: 0 10px; border-radius: var(--r-xs); border: 1px solid var(--border); background: var(--card); font-size: 13px; outline: none; }
+  .field input, .field select { height: 30px; padding: 0 10px; border-radius: var(--r-xs); border: 1px solid var(--border); background: var(--card); font-size: 13px; }
+  .field input:focus-visible, .field select:focus-visible { border-color: var(--accent); }
   .field input:focus { border-color: var(--accent); }
   .field input[aria-invalid='true'] { border-color: var(--danger); }
   .msg { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
@@ -167,6 +168,6 @@
   .sources { display: flex; flex-direction: column; gap: 8px; }
   .info { flex: 1; min-width: 0; }
   .url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tag { font-size: 9.5px; font-weight: 600; letter-spacing: 0.6px; padding: 1px 5px; margin-left: 4px; border-radius: 4px; background: var(--skeleton); color: var(--muted); }
+  .tag { font-size: 11px; font-weight: 600; letter-spacing: 0.6px; padding: 1px 5px; margin-left: 4px; border-radius: 4px; background: var(--skeleton); color: var(--muted); }
   .danger-btn { color: var(--danger); }
 </style>
