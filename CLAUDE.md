@@ -4,48 +4,34 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-AI Brief: a macOS 15+ SwiftUI news reader that aggregates AI-lab RSS/Atom feeds, extracts article text into a native reader, and translates cards/articles on-device (Apple Intelligence / Apple Translation). Swift 6 toolchain (`swift-tools-version: 6.0`), no third-party dependencies.
+AI Brief: a desktop news reader that aggregates AI-lab RSS/Atom feeds and extracts article text into a native reader. Rust core + Tauri v2 shell + Svelte 5/TypeScript frontend. (Rewritten from a SwiftUI app; the Swift version is in git history at `e6fdcb2`. On-device translation was dropped because Apple's engines are Swift-only.)
 
 ## Commands
 
-The active developer dir on this machine is Command Line Tools, which lack the Swift Testing macros, so `swift test` fails to build unless it uses Xcode's toolchain (as `build-app.sh` does):
+Rust is installed via keg-only rustup, so put it on PATH first:
 
 ```bash
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-swift build                          # debug build
-swift test                           # all tests (Swift Testing, not XCTest)
-swift test --filter FeedParserTests  # one suite; use Suite/method name, e.g. FeedParserTests/parsesRSS2Feed
-./scripts/build-app.sh               # release build → build/AI Brief.app (generates icon, Info.plist, ad-hoc signs)
-./scripts/build-app.sh --debug       # same, debug config
-open "build/AI Brief.app"
+export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+cargo test --workspace                     # core tests (ported from the Swift suite)
+cargo run --release --example sync -p aibrief-core   # live fetch of all default sources
+cd app && npm install
+npm run check && npm run build             # frontend type check + build
+node scripts/feed-check.ts                 # assert self-check for src/lib/feed.ts
+AIBRIEF_DATA_DIR=/tmp/aibrief-data npx tauri dev     # run the app against a COPY of the data
+npx tauri build                            # release .app / .dmg
 ```
 
-`build-app.sh` writes its own Info.plist (bundle id `com.aibrief.app`, ATS arbitrary loads on); `AppConfig/Info.plist` is only used by the Xcode project.
-
-## Two build systems
-
-`Package.swift` is the primary build (SPM picks up files automatically). `AIBrief.xcodeproj` lists every source file explicitly, so a new or renamed `.swift` file must also be added to the Xcode project or the Xcode build breaks.
+`AIBRIEF_DATA_DIR` overrides the data folder (default `~/Library/Application Support/AIBrief/`). Copy the real folder first when testing so dev runs can't modify real bookmarks or read state.
 
 ## Architecture
 
-Two targets:
+- **`core/`** (`aibrief-core`, no UI): `models` (serde types, camelCase JSON with Swift-style acronyms like `sourceID`, `feedURL`, so existing data files load unchanged), `feed` (quick-xml RSS/Atom state machine; edge cases are pinned by tests), `aggregator` (concurrent fetch, `deduplicate_and_sort`, `merge`), `reader` (DOM walk over scraper; noise tags are stripped as text before parsing), `enrich` (og:image/description), `store` (JSON files), `html` (entity/URL helpers; `stable_article_id` = FNV-1a over the canonical URL), `sources` (built-in feeds).
+- **`app/src-tauri/`**: the Tauri shell. Backend owns data and I/O (sync, persistence, reader extraction) and pushes `articles` and `sync` events; commands are listed in `lib.rs`.
+- **`app/src/`**: Svelte frontend. It owns UI state and derived views (`lib/store.svelte.ts`, `lib/feed.ts`). The contract with the backend is `lib/types.ts` + `lib/api.ts`; keep them in step with `core/src/models.rs` and `lib.rs`. UI prefs live in `localStorage` (`anima.*` keys).
 
-- **AIBriefCore** (library, testable, no SwiftUI): models, networking, reader extraction, persistence, translation. Services are `actor`s; models are `Codable & Sendable` value types.
-- **AIBrief** (executable): SwiftUI app. Depends on Core.
+## Gotchas
 
-Data flow centers on `NewsStore` (`Sources/AIBrief/State/NewsStore.swift`), a single `@MainActor @Observable` object that owns all app state and all Core services:
-
-- **Feed sync**: `refreshAll()` consumes `FeedAggregator.streamArticles(from:)`, an `AsyncStream<FeedSyncEvent>` (`sourceStarted/Completed/Failed/finished`) fetched concurrently per source via a task group. On cold start the store commits early once ~8 articles arrive, then merges everything with `FeedAggregator.merge(_:keepingSourceIDs:)` (drops disabled sources, then `deduplicateAndSort`). `MetadataEnricher` fills missing images/metadata afterward.
-- **Reader**: `ReaderContentExtractor.loadDocument(for:)` turns article HTML into a `ReaderDocument` of `ReaderBlock`s; the reader pane renders blocks natively, with `ArticleWebView` as the web fallback (`ReaderDisplayMode`).
-- **Translation**: `OfflineTranslationService` streams `ReaderTranslationEvent` / `CardTranslationEvent`. Engine choice (`OfflineTranslationEngine`) picks Foundation Models (LLM) first with Apple Translation (NMT) as fallback, or NMT only. Both paths are gated by `#if canImport(...)` and `#available(macOS 26.0, *)`, so on older systems they return `nil` and the UI must handle "no engine".
-- **Persistence**: `LocalStore` writes JSON (ISO-8601 dates) to `~/Library/Application Support/AIBrief/` for cached articles, bookmarks, read IDs and sources (auto-migrating legacy `AnimaNews` data if present). UI preferences live in `UserDefaults` under `anima.*` keys, set from `didSet` on the store's properties.
-- Long-running work is held in `Task` properties on the store (`refreshTask`, `readerTask`, translation tasks) and cancelled before restarting; follow that pattern for new async work.
-- Derived/filtered feed state is recomputed in `didSet` via `recomputeDerivedState()` rather than computed properties.
-
-Feed sources are hardcoded in `Sources/AIBriefCore/Sources/DefaultSources.swift` (id, feed URL, `FeedFormat`, `NewsCategory`, brand color); user changes are persisted by `LocalStore`.
-
-UI styling goes through the design system in `Sources/AIBrief/DesignSystem/`: `AnimaPalette`, `AnimaTypography`, surface modifiers (`ThemeTokens.swift`) and `AnimaMotion` (`MotionTokens.swift`).
-
-## Tests
-
-`Tests/AIBriefCoreTests` cover Core only (parser, aggregator dedupe, reader extraction, `LocalStore` with a temp `baseDirectory`, translation models). They use inline XML/HTML fixtures and don't hit the network. The app target has no tests.
+- Article ids must match the Swift algorithm (existing bookmarks/read ids depend on it). Test vectors in `core/tests/html.rs` came from the real Swift code.
+- JSON dates are ISO-8601 whole seconds; do not emit fractional seconds.
+- Futures spawned on the Tauri runtime must own their data; borrowing through closures hits rustc's "Send is not general enough" error.
+- Core tests use inline fixtures and never hit the network, except `tests/real_data.rs`, which reads a copy of the local data folder and skips if it is absent.
