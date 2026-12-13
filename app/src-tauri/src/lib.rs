@@ -210,6 +210,28 @@ async fn load_document(st: Shared<'_>, article_id: String) -> Result<ReaderDocum
     Ok(st.reader.load_document(&article).await)
 }
 
+/// Translates plain texts with the bundled Swift sidecar (Apple Translation, on-device, macOS 26+).
+#[tauri::command]
+async fn translate_texts(target: String, texts: Vec<String>) -> Result<Vec<String>, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let bundled = exe.with_file_name("translator");
+    let dev = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries/translator-aarch64-apple-darwin");
+    let path = if bundled.exists() { bundled } else { dev };
+    let input = serde_json::json!({ "target": target, "texts": texts }).to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut child = Command::new(path).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().map_err(|e| format!("Translator unavailable: {e}"))?;
+        child.stdin.take().unwrap().write_all(input.as_bytes()).map_err(|e| e.to_string())?;
+        let out = child.wait_with_output().map_err(|e| e.to_string())?;
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|_| "Translator returned no result".to_string())?;
+        if let Some(e) = v["error"].as_str() { return Err(e.to_string()); }
+        serde_json::from_value(v["texts"].clone()).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Marks ids read/unread; returns the stored set (bounded, like Swift's persistReadIDs).
 #[tauri::command]
 fn set_read(st: Shared<'_>, ids: Vec<String>, is_read: bool) -> Vec<String> {
@@ -318,7 +340,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
-            bootstrap, refresh, load_document, set_read, toggle_bookmark, set_source_enabled, add_custom_source, remove_custom_source
+            bootstrap, refresh, load_document, translate_texts, set_read, toggle_bookmark, set_source_enabled, add_custom_source, remove_custom_source
         ])
         .run(tauri::generate_context!())
         .expect("error while running AI Brief");

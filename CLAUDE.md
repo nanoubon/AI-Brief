@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-AI Brief: a desktop news reader that aggregates AI-lab RSS/Atom feeds and extracts article text into a native reader. Rust core + Tauri v2 shell + Svelte 5/TypeScript frontend. (Rewritten from a SwiftUI app; the Swift version is in git history at `e6fdcb2`. On-device translation was dropped because Apple's engines are Swift-only.)
+AI Brief: a desktop news reader that aggregates AI-lab RSS/Atom feeds and extracts article text into a native reader. Rust core + Tauri v2 shell + Svelte 5/TypeScript frontend. (Rewritten from a SwiftUI app; the Swift version is in git history at `e6fdcb2`. On-device translation lives in a tiny Swift sidecar, `translator/`, because Apple's engines are Swift-only.)
 
 ## Commands
 
@@ -18,6 +18,7 @@ cd app && npm install
 npm run check && npm run build             # frontend type check + build
 node scripts/feed-check.ts                 # assert self-check for src/lib/feed.ts
 AIBRIEF_DATA_DIR=/tmp/aibrief-data npx tauri dev     # run the app against a COPY of the data
+sh translator/build.sh                     # Swift translation sidecar -> app/src-tauri/binaries (needs Xcode CLT, run before tauri dev/build)
 npx tauri build                            # release .app / .dmg
 ```
 
@@ -27,6 +28,7 @@ npx tauri build                            # release .app / .dmg
 
 - **`core/`** (`aibrief-core`, no UI): `models` (serde types, camelCase JSON with Swift-style acronyms like `sourceID`, `feedURL`, so existing data files load unchanged), `feed` (quick-xml RSS/Atom state machine; edge cases are pinned by tests), `aggregator` (concurrent fetch, `deduplicate_and_sort`, `merge`), `reader` (DOM walk over scraper; noise tags are stripped as text before parsing), `enrich` (og:image/description), `store` (JSON files), `html` (entity/URL helpers; `stable_article_id` = FNV-1a over the canonical URL), `sources` (built-in feeds).
 - **`app/src-tauri/`**: the Tauri shell. Backend owns data and I/O (sync, persistence, reader extraction) and pushes `articles` and `sync` events; commands are listed in `lib.rs`.
+- **`translator/`**: one-file Swift CLI (Apple Translation, macOS 26+). stdin `{target, texts}` -> stdout `{texts}` or `{error}`. Bundled via `externalBin`; the `translate_texts` command in `lib.rs` spawns it.
 - **`app/src/`**: Svelte frontend. It owns UI state and derived views (`lib/store.svelte.ts`, `lib/feed.ts`). The contract with the backend is `lib/types.ts` + `lib/api.ts`; keep them in step with `core/src/models.rs` and `lib.rs`. UI prefs live in `localStorage` (`anima.*` keys).
 
 ## Gotchas

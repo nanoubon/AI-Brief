@@ -1,5 +1,5 @@
 // Pure feed derivations ported from Swift NewsStore.recomputeDerivedState. No Svelte, no I/O.
-import type { BookmarkSnapshot, NewsArticle, NewsCategory } from './types';
+import type { BookmarkSnapshot, NewsArticle, NewsCategory, ReaderDocument } from './types';
 
 export type SortOrder = 'latest' | 'labsFirst';
 export type LayoutMode = 'magazine' | 'list';
@@ -95,4 +95,32 @@ export function relativeTime(iso: string | number, now: number): string {
   if (days < 35) return `${Math.floor(days / 7)}w ago`;
   if (days < 360) return `${Math.floor(days / 30)}mo ago`;
   return `${Math.max(1, Math.floor(days / 365))}y ago`;
+}
+
+export const TRANSLATE_LANGUAGES = [
+  ['th', 'ไทย'], ['ja', '日本語'], ['zh-Hans', '简体中文'], ['ko', '한국어'], ['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'],
+] as const;
+
+/** Title plus every translatable text of the document, in a fixed order that `withTranslatedTexts` reverses. Code blocks and captionless images are skipped. */
+export function translatableTexts(doc: ReaderDocument): string[] {
+  const out = [doc.title];
+  for (const b of doc.blocks) {
+    if (b.type === 'bulletList') out.push(...b.items);
+    else if (b.type === 'image') { if (b.caption) out.push(b.caption); }
+    else if (b.type !== 'code') out.push(b.text);
+  }
+  return out;
+}
+
+export function withTranslatedTexts(doc: ReaderDocument, texts: string[]): ReaderDocument {
+  let i = 0;
+  const next = () => texts[i++];
+  const title = next();
+  const blocks = doc.blocks.map((b) => {
+    if (b.type === 'bulletList') return { ...b, items: b.items.map(next) };
+    if (b.type === 'image') return b.caption ? { ...b, caption: next() } : b;
+    if (b.type === 'code') return b;
+    return { ...b, text: next() };
+  });
+  return { ...doc, title, blocks };
 }
