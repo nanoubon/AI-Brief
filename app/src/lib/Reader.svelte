@@ -127,7 +127,7 @@
   .content { max-width: 680px; margin: 0 auto; padding: 22px 28px 64px; display: flex; flex-direction: column; gap: 14px; user-select: text; -webkit-user-select: text; cursor: auto; }
   .row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .row b { color: var(--text); font-weight: 600; }
-  .cat { font-size: 10px; letter-spacing: 1px; font-weight: 600; text-transform: uppercase; color: var(--text-2); }
+  .cat { font-size: 11px; letter-spacing: 1px; font-weight: 600; text-transform: uppercase; color: var(--text-2); }
   h1 { margin: 0; font: 600 31px/1.2 var(--serif); letter-spacing: -0.2px; }
   .hero { width: 100%; max-height: 360px; object-fit: cover; border-radius: var(--r-md); border: 0.9px solid var(--border); }
   hr { width: 100%; border: 0; border-top: 1px solid var(--divider); margin: 4px 0; }
