@@ -9,7 +9,7 @@
 
 <aside class="sidebar">
   <header data-tauri-drag-region>
-    <div class="mark" data-tauri-drag-region>AI</div>
+    <img class="mark" src="/brand-mark.png" alt="" width="34" height="34" data-tauri-drag-region />
     <div data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>AI Brief</div>
       <div class="tag" data-tauri-drag-region>Daily Digest</div>
@@ -71,10 +71,7 @@
     background: var(--sidebar-surface); border-right: 1px solid var(--divider);
   }
   header { display: flex; align-items: center; gap: 12px; padding: 44px 18px 14px; border-bottom: 1px solid var(--divider); }
-  .mark {
-    width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center;
-    background: linear-gradient(135deg, #162040, #0b1020); color: #f5f2eb; font: 600 15px var(--serif);
-  }
+  .mark { width: 34px; height: 34px; border-radius: 8px; display: block; }
   .brand { font: 600 17px var(--serif); }
   .tag { font: italic 12px var(--serif); color: var(--muted); }
   nav { flex: 1; overflow-y: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 3px; }
