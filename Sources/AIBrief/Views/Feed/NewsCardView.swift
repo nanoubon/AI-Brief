@@ -7,14 +7,11 @@ public struct NewsCardView: View {
 
     let article: NewsArticle
     let brandHex: String
-    let index: Int
     let translatedTitle: String?
     let translatedSummary: String?
     let isBookmarked: Bool
     let isRead: Bool
     let isSelected: Bool
-    let shouldAnimateEntrance: Bool
-    let reduceMotion: Bool
     let onOpen: () -> Void
     let onToggleBookmark: () -> Void
     let onToggleRead: (() -> Void)?
@@ -22,28 +19,22 @@ public struct NewsCardView: View {
     public init(
         article: NewsArticle,
         brandHex: String,
-        index: Int,
         translatedTitle: String? = nil,
         translatedSummary: String? = nil,
         isBookmarked: Bool,
         isRead: Bool,
         isSelected: Bool,
-        shouldAnimateEntrance: Bool = false,
-        reduceMotion: Bool = true,
         onOpen: @escaping () -> Void,
         onToggleBookmark: @escaping () -> Void,
         onToggleRead: (() -> Void)? = nil
     ) {
         self.article = article
         self.brandHex = brandHex
-        self.index = index
         self.translatedTitle = translatedTitle
         self.translatedSummary = translatedSummary
         self.isBookmarked = isBookmarked
         self.isRead = isRead
         self.isSelected = isSelected
-        self.shouldAnimateEntrance = shouldAnimateEntrance
-        self.reduceMotion = reduceMotion
         self.onOpen = onOpen
         self.onToggleBookmark = onToggleBookmark
         self.onToggleRead = onToggleRead
@@ -224,14 +215,11 @@ public struct NewsListRowView: View {
 
     let article: NewsArticle
     let brandHex: String
-    let index: Int
     let translatedTitle: String?
     let translatedSummary: String?
     let isBookmarked: Bool
     let isRead: Bool
     let isSelected: Bool
-    let shouldAnimateEntrance: Bool
-    let reduceMotion: Bool
     let onOpen: () -> Void
     let onToggleBookmark: () -> Void
     let onToggleRead: (() -> Void)?
@@ -239,28 +227,22 @@ public struct NewsListRowView: View {
     public init(
         article: NewsArticle,
         brandHex: String,
-        index: Int,
         translatedTitle: String? = nil,
         translatedSummary: String? = nil,
         isBookmarked: Bool,
         isRead: Bool,
         isSelected: Bool,
-        shouldAnimateEntrance: Bool = false,
-        reduceMotion: Bool = true,
         onOpen: @escaping () -> Void,
         onToggleBookmark: @escaping () -> Void,
         onToggleRead: (() -> Void)? = nil
     ) {
         self.article = article
         self.brandHex = brandHex
-        self.index = index
         self.translatedTitle = translatedTitle
         self.translatedSummary = translatedSummary
         self.isBookmarked = isBookmarked
         self.isRead = isRead
         self.isSelected = isSelected
-        self.shouldAnimateEntrance = shouldAnimateEntrance
-        self.reduceMotion = reduceMotion
         self.onOpen = onOpen
         self.onToggleBookmark = onToggleBookmark
         self.onToggleRead = onToggleRead

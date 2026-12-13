@@ -161,7 +161,7 @@ private struct MainContentShell: View {
         let reduceMotion = systemReduceMotion || store.reduceMotionOverride
 
         ZStack {
-            AmbientAuroraBackground(reduceMotion: true)
+            AmbientAuroraBackground()
 
             GeometryReader { geometry in
                 let availableWidth = geometry.size.width
@@ -222,15 +222,15 @@ private struct MainContentShell: View {
             }
         }
         .onChange(of: store.needsLanguagePackDownload) { _, newLang in
-            guard !store.isShowingSettings else { return }
-            if let newLang {
-                translationDownloadConfig = TranslationSession.Configuration(
-                    source: Locale.Language(identifier: "en"),
-                    target: newLang.localeLanguage
-                )
-            } else {
+            guard let newLang else {
                 translationDownloadConfig = nil
+                return
             }
+            guard !store.isShowingSettings else { return }
+            translationDownloadConfig = TranslationSession.Configuration(
+                source: Locale.Language(identifier: "en"),
+                target: newLang.localeLanguage
+            )
         }
         .translationTask(translationDownloadConfig) { @Sendable session in
             do {
@@ -294,14 +294,15 @@ private struct ReaderResizeDivider: View {
             Rectangle()
                 .fill(isFocused || isActive ? AnimaPalette.accentPrimary(scheme) : AnimaPalette.divider(scheme))
                 .frame(width: isFocused ? 2.5 : (isActive ? 2 : (isHovered ? 1.5 : 0.85)))
-                .animation(AnimaMotion.hover, value: isHovered)
-                .animation(AnimaMotion.hover, value: isActive)
+                .animation(AnimaMotion.resolved(AnimaMotion.hover, reduceMotion: reduceMotion), value: isHovered)
+                .animation(AnimaMotion.resolved(AnimaMotion.hover, reduceMotion: reduceMotion), value: isActive)
 
             Color.clear
                 .frame(width: 8)
                 .contentShape(Rectangle())
         }
         .ignoresSafeArea()
+        .pointerStyle(.columnResize)
         .onHover { isHovered = $0 }
         .gesture(
             DragGesture(minimumDistance: 1, coordinateSpace: .global)
@@ -310,13 +311,11 @@ private struct ReaderResizeDivider: View {
                     let base = dragStartWidth ?? clampedWidth
                     if dragStartWidth == nil {
                         dragStartWidth = base
-                        NSCursor.resizeLeftRight.set()
                     }
                     width = min(max(base - value.translation.width, 440), upper)
                 }
                 .onEnded { _ in
                     dragStartWidth = nil
-                    NSCursor.arrow.set()
                     onCommitWidth()
                 }
         )

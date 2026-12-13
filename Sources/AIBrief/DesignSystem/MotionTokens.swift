@@ -93,11 +93,9 @@ public struct AnimaIconButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     let size: CGFloat
-    let reduceMotion: Bool
 
-    public init(size: CGFloat = 30, reduceMotion: Bool = false) {
+    public init(size: CGFloat = 30) {
         self.size = size
-        self.reduceMotion = reduceMotion
     }
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -112,102 +110,9 @@ public struct AnimaIconButtonStyle: ButtonStyle {
     }
 }
 
-// MARK: - Shimmer & Entrance
-
-private struct AnimaShimmerModifier: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.animaReduceMotion) private var envReduceMotion
-    let isActive: Bool
-    let reduceMotion: Bool
-
-    @State private var phase: CGFloat = -1
-
-    func body(content: Content) -> some View {
-        if isActive && !(reduceMotion || envReduceMotion) {
-            content
-                .overlay {
-                    GeometryReader { proxy in
-                        let width = proxy.size.width
-                        LinearGradient(
-                            colors: [.clear, Color.white.opacity(scheme == .dark ? 0.06 : 0.45), .clear],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                        .frame(width: width * 0.6)
-                        .offset(x: phase * width * 1.3)
-                    }
-                    .mask(content)
-                    .allowsHitTesting(false)
-                }
-                .onAppear {
-                    withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: false)) {
-                        phase = 1.1
-                    }
-                }
-        } else {
-            content
-        }
-    }
-}
-
-private struct AnimaEntranceModifier: ViewModifier {
-    @Environment(\.animaReduceMotion) private var envReduceMotion
-    let index: Int
-    let isVisible: Bool
-    let shouldAnimate: Bool
-    let reduceMotion: Bool
-
-    @State private var hasAppeared = false
-
-    func body(content: Content) -> some View {
-        let animated = shouldAnimate && !(reduceMotion || envReduceMotion)
-        let shown = !animated || (hasAppeared && isVisible)
-        content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 10)
-            .onAppear {
-                guard animated, !hasAppeared else { return }
-                // Cap the stagger so late items never feel like they are waiting in line.
-                let delay = Double(min(index, 6)) * 0.035
-                withAnimation(AnimaMotion.editorialSpring.delay(delay)) {
-                    hasAppeared = true
-                }
-            }
-    }
-}
+// MARK: - Hover Tracking
 
 public extension View {
-    func animaShimmer(isActive: Bool = true, reduceMotion: Bool = false) -> some View {
-        modifier(AnimaShimmerModifier(isActive: isActive, reduceMotion: reduceMotion))
-    }
-
-    func animaStaggeredEntrance(
-        index: Int,
-        isVisible: Bool,
-        shouldAnimate: Bool = true,
-        reduceMotion: Bool = false
-    ) -> some View {
-        modifier(
-            AnimaEntranceModifier(
-                index: index,
-                isVisible: isVisible,
-                shouldAnimate: shouldAnimate,
-                reduceMotion: reduceMotion
-            )
-        )
-    }
-
-    func animaInteractiveCard(
-        isSelected: Bool = false,
-        cornerRadius: CGFloat = AnimaRadius.md
-    ) -> some View {
-        animaCardSurface(
-            cornerRadius: cornerRadius,
-            isHighlighted: false,
-            isSelected: isSelected
-        )
-    }
-
     /// Hover tracking that animates its own state change (respects reduce motion).
     /// Keep it off views inside the scrolling feed.
     func animaHover(_ isHovered: Binding<Bool>, reduceMotion: Bool) -> some View {

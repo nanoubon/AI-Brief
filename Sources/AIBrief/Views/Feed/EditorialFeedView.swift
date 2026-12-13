@@ -63,8 +63,7 @@ public struct EditorialFeedView: View {
                 FeedTopControlBar(
                     store: store,
                     isCompactBar: isCompactBar,
-                    isUltraCompactBar: isUltraCompactBar,
-                    reduceMotion: true
+                    isUltraCompactBar: isUltraCompactBar
                 )
                 .padding(.horizontal, isUltraCompactBar ? AnimaSpacing.sm : (isCompactBar ? AnimaSpacing.md : 22))
                 .padding(.top, (store.isSidebarVisible || isWindowFullScreen) ? AnimaSpacing.lg : 36)
@@ -78,7 +77,7 @@ public struct EditorialFeedView: View {
                                 .frame(height: 0)
                                 .id("feedTop")
 
-                            FeedMastheadView(store: store, reduceMotion: true)
+                            FeedMastheadView(store: store)
                                 .padding(.bottom, AnimaSpacing.xs)
 
                             if let translationError = store.feedTranslationError {
@@ -86,10 +85,7 @@ public struct EditorialFeedView: View {
                             }
 
                             if store.isColdStartLoading && store.articles.isEmpty {
-                                EditorialSkeletonGrid(
-                                    layoutMode: store.layoutMode,
-                                    reduceMotion: true
-                                )
+                                EditorialSkeletonGrid(layoutMode: store.layoutMode)
                             } else if store.filteredArticles.isEmpty {
                                 emptyStateView
                                     .padding(.top, 40)
@@ -103,7 +99,6 @@ public struct EditorialFeedView: View {
                                         translatedSummary: heroTranslated?.translatedSummary,
                                         isBookmarked: store.isBookmarked(hero),
                                         isSelected: store.selectedArticle?.id == hero.id,
-                                        reduceMotion: true,
                                         onOpen: { store.selectArticle(hero) },
                                         onToggleBookmark: { store.toggleBookmark(hero) }
                                     )
@@ -135,7 +130,6 @@ public struct EditorialFeedView: View {
                                                             brandHex: brandMap[labArticle.sourceID] ?? labArticle.category.accentHex,
                                                             translatedTitle: labTrans?.translatedTitle,
                                                             isSelected: store.selectedArticle?.id == labArticle.id,
-                                                            reduceMotion: true,
                                                             onOpen: { store.selectArticle(labArticle) }
                                                         )
                                                     }
@@ -159,14 +153,11 @@ public struct EditorialFeedView: View {
                                                 NewsCardView(
                                                     article: article,
                                                     brandHex: brandMap[article.sourceID] ?? article.category.accentHex,
-                                                    index: 0,
                                                     translatedTitle: cardTranslated?.translatedTitle,
                                                     translatedSummary: cardTranslated?.translatedSummary,
                                                     isBookmarked: store.isBookmarked(article),
                                                     isRead: store.isRead(article),
                                                     isSelected: store.selectedArticle?.id == article.id,
-                                                    shouldAnimateEntrance: false,
-                                                    reduceMotion: true,
                                                     onOpen: { store.selectArticle(article) },
                                                     onToggleBookmark: { store.toggleBookmark(article) },
                                                     onToggleRead: { store.setArticleRead(article, isRead: !store.isRead(article)) }
@@ -187,14 +178,11 @@ public struct EditorialFeedView: View {
                                         NewsListRowView(
                                             article: article,
                                             brandHex: brandMap[article.sourceID] ?? article.category.accentHex,
-                                            index: 0,
                                             translatedTitle: rowTranslated?.translatedTitle,
                                             translatedSummary: rowTranslated?.translatedSummary,
                                             isBookmarked: store.isBookmarked(article),
                                             isRead: store.isRead(article),
                                             isSelected: store.selectedArticle?.id == article.id,
-                                            shouldAnimateEntrance: false,
-                                            reduceMotion: true,
                                             onOpen: { store.selectArticle(article) },
                                             onToggleBookmark: { store.toggleBookmark(article) },
                                             onToggleRead: { store.setArticleRead(article, isRead: !store.isRead(article)) }
@@ -214,10 +202,10 @@ public struct EditorialFeedView: View {
                 }
             }
 
-            FeedBottomOverlay(store: store, reduceMotion: true)
+            FeedBottomOverlay(store: store)
                 .zIndex(20)
 
-            FeedColdStartOverlay(store: store, reduceMotion: true)
+            FeedColdStartOverlay(store: store)
                 .zIndex(30)
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
@@ -234,16 +222,14 @@ public struct EditorialFeedView: View {
         _ articles: [NewsArticle],
         brandMap: [String: String]
     ) -> some View {
-        ForEach(Array(articles.enumerated()), id: \.element.id) { idx, item in
+        ForEach(articles) { item in
             let secTrans = store.cardTranslation(for: item)
             BentoSecondaryCard(
                 article: item,
                 brandHex: brandMap[item.sourceID] ?? item.category.accentHex,
-                index: idx,
                 translatedTitle: secTrans?.translatedTitle,
                 isBookmarked: store.isBookmarked(item),
                 isSelected: store.selectedArticle?.id == item.id,
-                reduceMotion: true,
                 onOpen: { store.selectArticle(item) },
                 onToggleBookmark: { store.toggleBookmark(item) }
             )
@@ -376,17 +362,8 @@ private struct FeedTopControlBar: View {
     @Bindable var store: NewsStore
     let isCompactBar: Bool
     let isUltraCompactBar: Bool
-    let reduceMotion: Bool
 
     @FocusState private var isSearchFocused: Bool
-
-    private var activeSectionTitle: String {
-        if let sourceID = store.selectedSourceID,
-           let source = store.sources.first(where: { $0.id == sourceID }) {
-            return source.name
-        }
-        return store.selectedCategory.displayName
-    }
 
     var body: some View {
         let actionIconSize: CGFloat = isUltraCompactBar ? 28 : 30
@@ -581,7 +558,7 @@ private struct FeedTopControlBar: View {
                 .foregroundStyle(store.selectedCategory.accentTextColor(for: scheme))
                 .accessibilityHidden(true)
 
-            Text(activeSectionTitle)
+            Text(store.activeSectionTitle)
                 .font(.system(.callout, weight: .semibold))
                 .foregroundStyle(AnimaPalette.textPrimary(scheme))
                 .lineLimit(1)
@@ -636,7 +613,7 @@ private struct FeedTopControlBar: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .accessibilityLabel("Select edition, current \(activeSectionTitle)")
+        .accessibilityLabel("Select edition, current \(store.activeSectionTitle)")
         .help("Choose Edition")
     }
 
@@ -691,20 +668,11 @@ private struct FeedMastheadView: View {
     @Environment(\.animaClock) private var clock
     @Environment(\.animaReduceMotion) private var motionReduced
     var store: NewsStore
-    let reduceMotion: Bool
-
-    private var activeSectionTitle: String {
-        if let sourceID = store.selectedSourceID,
-           let source = store.sources.first(where: { $0.id == sourceID }) {
-            return source.name
-        }
-        return store.selectedCategory.displayName
-    }
 
     var body: some View {
         let todayLabel = clock.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()).uppercased()
         let isDefaultEdition = store.selectedCategory == .all && store.selectedSourceID == nil && store.searchQuery.isEmpty
-        let mastheadTitle = isDefaultEdition ? "Today in AI" : activeSectionTitle
+        let mastheadTitle = isDefaultEdition ? "Today in AI" : store.activeSectionTitle
 
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .bottom, spacing: AnimaSpacing.sm) {
@@ -789,7 +757,6 @@ private struct FeedBottomOverlay: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.animaReduceMotion) private var motionReduced
     var store: NewsStore
-    let reduceMotion: Bool
 
     var body: some View {
         VStack(spacing: AnimaSpacing.xs) {
@@ -807,8 +774,7 @@ private struct FeedBottomOverlay: View {
                 isTranslatingFeed: store.isTranslatingFeed,
                 translationCompleted: store.feedTranslationCompleted,
                 translationTotal: store.feedTranslationTotal,
-                targetLanguageBadge: store.translationLanguage.shortBadge,
-                reduceMotion: true
+                targetLanguageBadge: store.translationLanguage.shortBadge
             )
             .allowsHitTesting(false)
         }
@@ -865,7 +831,6 @@ private struct FeedBottomOverlay: View {
 private struct FeedColdStartOverlay: View {
     @Environment(\.colorScheme) private var scheme
     var store: NewsStore
-    let reduceMotion: Bool
 
     @Environment(\.animaReduceMotion) private var motionReduced
 
@@ -887,8 +852,7 @@ private struct FeedColdStartOverlay: View {
                 LaunchAuroraView(
                     completedCount: store.completedSourceCount,
                     totalCount: store.totalSourceCount,
-                    activeSourceName: store.activeSourceName,
-                    reduceMotion: true
+                    activeSourceName: store.activeSourceName
                 )
             }
             .transition(.opacity)

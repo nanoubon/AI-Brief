@@ -186,7 +186,7 @@ public struct EditorialSidebarView: View {
                 .animation(
                     store.isSyncing && !reduceMotion
                         ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true)
-                        : .default,
+                        : (reduceMotion ? nil : .default),
                     value: store.isSyncing
                 )
                 .accessibilityHidden(true)

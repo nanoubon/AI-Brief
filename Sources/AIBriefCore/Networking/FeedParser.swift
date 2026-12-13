@@ -194,13 +194,13 @@ private final class XMLFeedDelegate: NSObject, XMLParserDelegate {
             if let urlStr = attributeDict["url"],
                (type.isEmpty || type.hasPrefix("image/")),
                itemImageURL == nil {
-                let pathWithoutQuery = urlStr.lowercased().split(separator: "?").first.map(String.init) ?? urlStr.lowercased()
+                let pathWithoutQueryOrFragment = urlStr.lowercased().split(whereSeparator: { $0 == "?" || $0 == "#" }).first.map(String.init) ?? urlStr.lowercased()
                 if type.hasPrefix("image/")
-                    || pathWithoutQuery.hasSuffix(".jpg")
-                    || pathWithoutQuery.hasSuffix(".jpeg")
-                    || pathWithoutQuery.hasSuffix(".png")
-                    || pathWithoutQuery.hasSuffix(".webp")
-                    || pathWithoutQuery.hasSuffix(".avif") {
+                    || pathWithoutQueryOrFragment.hasSuffix(".jpg")
+                    || pathWithoutQueryOrFragment.hasSuffix(".jpeg")
+                    || pathWithoutQueryOrFragment.hasSuffix(".png")
+                    || pathWithoutQueryOrFragment.hasSuffix(".webp")
+                    || pathWithoutQueryOrFragment.hasSuffix(".avif") {
                     itemImageURL = validatedImageURL(urlStr)
                 }
             }
@@ -282,12 +282,14 @@ private final class XMLFeedDelegate: NSObject, XMLParserDelegate {
         case "content:encoded", "content":
             if itemContentEncoded.isEmpty { itemContentEncoded = value }
         case "pubdate", "published", "dc:date":
+            guard !value.isEmpty else { break }
             // A real publish date wins over an <updated> date seen earlier in the entry.
             if itemPubDate.isEmpty || pubDateIsFromUpdated {
                 itemPubDate = value
                 pubDateIsFromUpdated = false
             }
         case "updated":
+            guard !value.isEmpty else { break }
             if itemPubDate.isEmpty {
                 itemPubDate = value
                 pubDateIsFromUpdated = true
@@ -351,12 +353,13 @@ private final class XMLFeedDelegate: NSObject, XMLParserDelegate {
         if itemImageURL == nil, !htmlCandidate.isEmpty {
             itemImageURL = HTMLUtilities.extractFirstImageURL(fromHTML: htmlCandidate, baseURL: resolvedLink)
         }
-        if itemImageURL == nil, !itemDescription.isEmpty {
+        if itemImageURL == nil, !itemContentEncoded.isEmpty, !itemDescription.isEmpty {
             itemImageURL = HTMLUtilities.extractFirstImageURL(fromHTML: itemDescription, baseURL: resolvedLink)
         }
 
         var plainSummary = HTMLUtilities.stripHTMLTags(!itemDescription.isEmpty ? itemDescription : itemContentEncoded)
-        if source.id == "arxiv-cs-ai" || resolvedLink.host?.contains("arxiv.org") == true {
+        let host = resolvedLink.host?.lowercased() ?? ""
+        if source.id == "arxiv-cs-ai" || host == "arxiv.org" || host.hasSuffix(".arxiv.org") {
             plainSummary = HTMLUtilities.cleanArxivDescription(plainSummary)
         }
         if plainSummary.count > 360 {

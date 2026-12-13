@@ -5,14 +5,12 @@ import AIBriefCore
 @MainActor
 @Observable
 public final class WebViewController {
-    public var isLoading = false
-    public var estimatedProgress: Double = 0
     public var canGoBack = false
     public var canGoForward = false
     public var loadError: String? = nil
 
-    weak var webView: WKWebView?
-    var currentURL: URL?
+    @ObservationIgnored weak var webView: WKWebView?
+    @ObservationIgnored var currentURL: URL?
 
     public init() {}
 
@@ -79,20 +77,6 @@ public struct ArticleWebView: NSViewRepresentable {
         func attach(_ webView: WKWebView) {
             controller.webView = webView
             observations = [
-                webView.observe(\.estimatedProgress, options: [.new]) { [weak self, weak webView] _, _ in
-                    Task { @MainActor in
-                        guard let self, let webView else { return }
-                        self.controller.estimatedProgress = webView.estimatedProgress
-                    }
-                },
-                webView.observe(\.isLoading, options: [.new]) { [weak self, weak webView] _, _ in
-                    Task { @MainActor in
-                        guard let self, let webView else { return }
-                        self.controller.isLoading = webView.isLoading
-                        self.controller.canGoBack = webView.canGoBack
-                        self.controller.canGoForward = webView.canGoForward
-                    }
-                },
                 webView.observe(\.canGoBack, options: [.new]) { [weak self, weak webView] _, _ in
                     Task { @MainActor in
                         guard let self, let webView else { return }
@@ -121,11 +105,13 @@ public struct ArticleWebView: NSViewRepresentable {
             guard lastLoadedURL != url else { return }
             lastLoadedURL = url
             controller.currentURL = url
-            controller.loadError = nil
-            guard HTMLUtilities.isWebURL(url) else {
-                controller.loadError = "Unsupported URL scheme."
-                return
+            let nextError = HTMLUtilities.isWebURL(url) ? nil : "Unsupported URL scheme."
+            if controller.loadError != nextError {
+                Task { @MainActor [weak controller] in
+                    controller?.loadError = nextError
+                }
             }
+            guard nextError == nil else { return }
             webView.load(URLRequest(url: url))
         }
 
@@ -145,14 +131,12 @@ public struct ArticleWebView: NSViewRepresentable {
 
         public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             controller.loadError = nil
-            controller.isLoading = true
         }
 
         public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             controller.loadError = nil
             controller.canGoBack = webView.canGoBack
             controller.canGoForward = webView.canGoForward
-            controller.isLoading = false
         }
 
         public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -171,7 +155,6 @@ public struct ArticleWebView: NSViewRepresentable {
             controller.loadError = error.localizedDescription
             controller.canGoBack = webView.canGoBack
             controller.canGoForward = webView.canGoForward
-            controller.isLoading = false
         }
     }
 }

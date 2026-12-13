@@ -169,9 +169,7 @@ actor ImageMemoryCache {
 public struct ArticleThumbnailView: View {
     let article: NewsArticle
     let brandHex: String
-    let isZoomed: Bool
     let maxPixelSize: Int
-    let reduceMotion: Bool
     let overrideImageURL: URL?
 
     @State private var loadedImage: NSImage?
@@ -183,16 +181,12 @@ public struct ArticleThumbnailView: View {
     public init(
         article: NewsArticle,
         brandHex: String = AnimaPalette.defaultBrandHex,
-        isZoomed: Bool = false,
         maxPixelSize: Int = 480,
-        reduceMotion: Bool = false,
         overrideImageURL: URL? = nil
     ) {
         self.article = article
         self.brandHex = brandHex
-        self.isZoomed = isZoomed
         self.maxPixelSize = maxPixelSize
-        self.reduceMotion = reduceMotion
         self.overrideImageURL = overrideImageURL
         let initialURL = overrideImageURL ?? article.imageURL
         _loadedImage = State(initialValue: initialURL.flatMap {
@@ -209,7 +203,6 @@ public struct ArticleThumbnailView: View {
                         .scaledToFill()
                 } else {
                     ProceduralEditorialArt(
-                        title: article.title,
                         sourceName: article.sourceName,
                         category: article.category,
                         brandHex: brandHex
@@ -235,7 +228,6 @@ public struct ArticleThumbnailView: View {
                 guard !Task.isCancelled else { return }
                 let fetched = await ImageMemoryCache.shared.loadImage(from: url, maxPixelSize: maxPixelSize)
                 if !Task.isCancelled, let fetched {
-                    // Only network arrivals fade in; cached images render immediately so scrolling stays instant.
                     loadedImage = fetched
                 }
             }
@@ -249,7 +241,7 @@ public struct ProceduralEditorialArt: View {
     let category: NewsCategory
     let brandHex: String
 
-    public init(title: String, sourceName: String, category: NewsCategory, brandHex: String) {
+    public init(sourceName: String, category: NewsCategory, brandHex: String) {
         self.sourceName = sourceName
         self.category = category
         self.brandHex = brandHex

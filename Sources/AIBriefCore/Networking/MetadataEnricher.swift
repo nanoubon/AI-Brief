@@ -108,8 +108,10 @@ public actor MetadataEnricher {
                 return (article.id, nil, false)
             }
             guard (200...299).contains(http.statusCode) else {
-                // Don't retry permanent client errors, but allow retrying transient 5xx.
+                // Don't retry permanent client errors, but allow retrying transient 408, 429, and 5xx.
                 let isPermanent = (400...499).contains(http.statusCode)
+                    && http.statusCode != 408
+                    && http.statusCode != 429
                 return (article.id, nil, isPermanent)
             }
 

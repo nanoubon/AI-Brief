@@ -167,6 +167,14 @@ public enum ReaderBlock: Codable, Hashable, Sendable, Identifiable {
         case .image(let id, _, _): return id
         }
     }
+
+    public var isTranslatable: Bool {
+        switch self {
+        case .code: return false
+        case .image(_, _, let caption): return caption.map { !$0.isEmpty } ?? false
+        case .heading, .paragraph, .quote, .bulletList: return true
+        }
+    }
 }
 
 public struct ReaderDocument: Codable, Hashable, Sendable {

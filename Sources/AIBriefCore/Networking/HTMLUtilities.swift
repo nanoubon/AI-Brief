@@ -136,8 +136,8 @@ public enum HTMLUtilities {
         if blockedSubstrings.contains(where: { lower.contains($0) }) {
             return true
         }
-        let pathWithoutQuery = lower.split(separator: "?").first.map(String.init) ?? lower
-        return pathWithoutQuery.hasSuffix(".svg") || pathWithoutQuery.hasSuffix(".ico")
+        let pathWithoutQueryOrFragment = lower.split(whereSeparator: { $0 == "?" || $0 == "#" }).first.map(String.init) ?? lower
+        return pathWithoutQueryOrFragment.hasSuffix(".svg") || pathWithoutQueryOrFragment.hasSuffix(".ico")
     }
 
     public static func extractFirstImageURL(fromHTML html: String, baseURL: URL? = nil) -> URL? {
@@ -194,13 +194,10 @@ public enum HTMLUtilities {
             }
             components.queryItems = filtered.isEmpty ? nil : filtered
         }
-        var normalized = components.url ?? url
-        let path = normalized.path
-        if path.count > 1 && path.hasSuffix("/") {
-            components.path = String(path.dropLast())
-            normalized = components.url ?? normalized
+        while components.percentEncodedPath.count > 1 && components.percentEncodedPath.hasSuffix("/") {
+            components.percentEncodedPath.removeLast()
         }
-        return normalized
+        return components.url ?? url
     }
 
     public static func stableArticleID(for url: URL) -> String {

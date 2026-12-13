@@ -286,11 +286,7 @@ public struct ArticleReaderPane: View {
             Button {
                 store.toggleBookmark(article)
             } label: {
-                Image(systemName: bookmarked ? "bookmark.fill" : "bookmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(bookmarked ? AnimaPalette.statusWarning(scheme) : AnimaPalette.textSecondary(scheme))
-                    .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.bounce, value: bookmarked)
+                bookmarkIcon(isBookmarked: bookmarked)
             }
             .buttonStyle(AnimaIconButtonStyle(size: actionIconSize))
             .animaGlassSurface(cornerRadius: AnimaRadius.pill)
@@ -430,7 +426,7 @@ public struct ArticleReaderPane: View {
                             .frame(height: 0.75)
 
                         if store.isLoadingReader {
-                            ReaderSkeletonView(reduceMotion: true)
+                            ReaderSkeletonView()
                                 .transition(.opacity)
                         } else if let doc = store.readerDocument {
                             if !doc.extractionSucceeded {
@@ -446,7 +442,7 @@ public struct ArticleReaderPane: View {
                                 ForEach(blocks) { block in
                                     let isPendingBlock = store.isTranslatingReader
                                         && activeTranslation?.translatedBlocks[block.id] == nil
-                                        && isTranslatableBlock(block)
+                                        && block.isTranslatable
                                     renderBlock(block, brandHex: brandHex, isLeadParagraph: block.id == firstParagraphID)
                                         .opacity(isPendingBlock ? 0.58 : 1.0)
                                         .animation(
@@ -508,11 +504,16 @@ public struct ArticleReaderPane: View {
         }
     }
 
-    private func isTranslatableBlock(_ block: ReaderBlock) -> Bool {
-        switch block {
-        case .code: return false
-        case .image(_, _, let caption): return caption != nil && !(caption?.isEmpty ?? true)
-        default: return true
+    @ViewBuilder
+    private func bookmarkIcon(isBookmarked: Bool) -> some View {
+        let icon = Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(isBookmarked ? AnimaPalette.statusWarning(scheme) : AnimaPalette.textSecondary(scheme))
+            .contentTransition(.symbolEffect(.replace))
+        if reduceMotion {
+            icon
+        } else {
+            icon.symbolEffect(.bounce, value: isBookmarked)
         }
     }
 
@@ -818,7 +819,13 @@ private struct InlineReaderImage: View {
             }
         }
         .task(id: url) {
-            if let loaded = await ImageMemoryCache.shared.loadImage(from: url, maxPixelSize: 1200) {
+            if let cached = ImageMemoryCache.shared.cachedImage(for: url, maxPixelSize: 1200) {
+                image = cached
+                return
+            }
+            image = nil
+            let loaded = await ImageMemoryCache.shared.loadImage(from: url, maxPixelSize: 1200)
+            if !Task.isCancelled, let loaded {
                 image = loaded
             }
         }

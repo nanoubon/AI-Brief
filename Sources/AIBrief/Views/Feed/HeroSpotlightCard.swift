@@ -119,7 +119,6 @@ public struct HeroSpotlightCard: View {
     let translatedSummary: String?
     let isBookmarked: Bool
     let isSelected: Bool
-    let reduceMotion: Bool
     let onOpen: () -> Void
     let onToggleBookmark: () -> Void
 
@@ -130,7 +129,6 @@ public struct HeroSpotlightCard: View {
         translatedSummary: String? = nil,
         isBookmarked: Bool,
         isSelected: Bool,
-        reduceMotion: Bool = true,
         onOpen: @escaping () -> Void,
         onToggleBookmark: @escaping () -> Void
     ) {
@@ -140,7 +138,6 @@ public struct HeroSpotlightCard: View {
         self.translatedSummary = translatedSummary
         self.isBookmarked = isBookmarked
         self.isSelected = isSelected
-        self.reduceMotion = reduceMotion
         self.onOpen = onOpen
         self.onToggleBookmark = onToggleBookmark
     }
@@ -296,32 +293,26 @@ public struct BentoSecondaryCard: View {
 
     let article: NewsArticle
     let brandHex: String
-    let index: Int
     let translatedTitle: String?
     let isBookmarked: Bool
     let isSelected: Bool
-    let reduceMotion: Bool
     let onOpen: () -> Void
     let onToggleBookmark: () -> Void
 
     public init(
         article: NewsArticle,
         brandHex: String,
-        index: Int,
         translatedTitle: String? = nil,
         isBookmarked: Bool,
         isSelected: Bool,
-        reduceMotion: Bool = true,
         onOpen: @escaping () -> Void,
         onToggleBookmark: @escaping () -> Void
     ) {
         self.article = article
         self.brandHex = brandHex
-        self.index = index
         self.translatedTitle = translatedTitle
         self.isBookmarked = isBookmarked
         self.isSelected = isSelected
-        self.reduceMotion = reduceMotion
         self.onOpen = onOpen
         self.onToggleBookmark = onToggleBookmark
     }
@@ -445,7 +436,6 @@ public struct FrontierLabChipCard: View {
     let brandHex: String
     let translatedTitle: String?
     let isSelected: Bool
-    let reduceMotion: Bool
     let onOpen: () -> Void
 
     public init(
@@ -453,14 +443,12 @@ public struct FrontierLabChipCard: View {
         brandHex: String,
         translatedTitle: String? = nil,
         isSelected: Bool,
-        reduceMotion: Bool = true,
         onOpen: @escaping () -> Void
     ) {
         self.article = article
         self.brandHex = brandHex
         self.translatedTitle = translatedTitle
         self.isSelected = isSelected
-        self.reduceMotion = reduceMotion
         self.onOpen = onOpen
     }
 

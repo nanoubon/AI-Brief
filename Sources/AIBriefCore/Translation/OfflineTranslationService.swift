@@ -54,13 +54,7 @@ public actor OfflineTranslationService {
         engine: OfflineTranslationEngine,
         continuation: AsyncStream<ReaderTranslationEvent>.Continuation
     ) async {
-        let translatableBlocks = document.blocks.filter { block in
-            switch block {
-            case .code: return false
-            case .image(_, _, let caption): return caption != nil && !(caption?.isEmpty ?? true)
-            default: return true
-            }
-        }
+        let translatableBlocks = document.blocks.filter(\.isTranslatable)
         let totalSteps = 1 + translatableBlocks.count
 
         let (fmAvailable, fmDetail) = Self.checkFoundationModelsAvailability()
@@ -338,6 +332,8 @@ public actor OfflineTranslationService {
                     if let tTitle = pendingTitles[articleID],
                        let tSummary = pendingSummaries[articleID],
                        originalByID.removeValue(forKey: articleID) != nil {
+                        pendingTitles.removeValue(forKey: articleID)
+                        pendingSummaries.removeValue(forKey: articleID)
                         completed += 1
                         let card = ArticleCardTranslation(
                             articleID: articleID,
@@ -471,22 +467,62 @@ public actor OfflineTranslationService {
         return translatedChunks.joined(separator: " ")
     }
 
-    private static func splitIntoChunks(_ text: String, maxLength: Int) -> [String] {
+    static func splitIntoChunks(_ text: String, maxLength: Int) -> [String] {
+        guard maxLength > 0, text.count > maxLength else {
+            return [text]
+        }
+
         var chunks: [String] = []
         var current = ""
-        text.enumerateSubstrings(in: text.startIndex..<text.endIndex, options: .bySentences) { sentence, _, _, _ in
-            guard let sentence else { return }
-            if current.count + sentence.count > maxLength, !current.isEmpty {
-                chunks.append(current.trimmingCharacters(in: .whitespacesAndNewlines))
-                current = sentence
-            } else {
-                current += sentence
+
+        func flushCurrent() {
+            let remainder = current.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !remainder.isEmpty {
+                chunks.append(remainder)
+            }
+            current = ""
+        }
+
+        func appendOversizedText(_ oversized: String) {
+            for token in oversized.split(whereSeparator: \.isWhitespace).map(String.init) {
+                if token.count > maxLength {
+                    flushCurrent()
+                    var start = token.startIndex
+                    while start < token.endIndex {
+                        let end = token.index(start, offsetBy: maxLength, limitedBy: token.endIndex) ?? token.endIndex
+                        chunks.append(String(token[start..<end]))
+                        start = end
+                    }
+                } else if current.isEmpty {
+                    current = token
+                } else if current.count + 1 + token.count <= maxLength {
+                    current += " " + token
+                } else {
+                    flushCurrent()
+                    current = token
+                }
             }
         }
-        let remainder = current.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !remainder.isEmpty {
-            chunks.append(remainder)
+
+        text.enumerateSubstrings(in: text.startIndex..<text.endIndex, options: .bySentences) { sentence, _, _, _ in
+            guard let sentence else { return }
+            let trimmedSentence = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedSentence.isEmpty else { return }
+
+            if trimmedSentence.count > maxLength {
+                flushCurrent()
+                appendOversizedText(trimmedSentence)
+            } else if current.isEmpty {
+                current = sentence.count > maxLength ? trimmedSentence : sentence
+            } else if current.count + sentence.count <= maxLength {
+                current += sentence
+            } else {
+                flushCurrent()
+                current = sentence.count > maxLength ? trimmedSentence : sentence
+            }
         }
+
+        flushCurrent()
         return chunks.isEmpty ? [text] : chunks
     }
 

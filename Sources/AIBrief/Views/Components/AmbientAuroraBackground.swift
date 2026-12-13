@@ -1,13 +1,9 @@
 import SwiftUI
 
-/// Static GPU-composited editorial backdrop — zero animations, zero MeshGradient, zero scroll overhead.
 public struct AmbientAuroraBackground: View {
     @Environment(\.colorScheme) private var scheme
-    let reduceMotion: Bool
 
-    public init(reduceMotion: Bool = false) {
-        self.reduceMotion = reduceMotion
-    }
+    public init() {}
 
     public var body: some View {
         LinearGradient(

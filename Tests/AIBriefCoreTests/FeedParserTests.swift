@@ -284,5 +284,38 @@ struct FeedParserTests {
         #expect(HTMLUtilities.isGenericLogoOrBadImageURL("https://example.com/site-logo.png?w=200"))
         #expect(HTMLUtilities.isGenericLogoOrBadImageURL("https://example.com/diagram.svg?v=2"))
         #expect(!HTMLUtilities.isGenericLogoOrBadImageURL("https://images.ctfassets.net/kftzwdyauwt9/hero.png?w=1600"))
+        #expect(HTMLUtilities.isGenericLogoOrBadImageURL("https://example.com/diagram.svg#layer1"))
+        #expect(HTMLUtilities.isGenericLogoOrBadImageURL("https://example.com/favicon.ico#v2"))
+    }
+
+    @Test("canonicalURL preserves percent-encoded slashes and strips multiple trailing slashes")
+    func canonicalURLPreservesEncodedSlashesAndStripsTrailingSlashes() throws {
+        let encoded = try #require(URL(string: "https://example.com/items/a%2Fb///"))
+        let canonical = HTMLUtilities.canonicalURL(encoded)
+        #expect(canonical.absoluteString == "https://example.com/items/a%2Fb")
+
+        let root = try #require(URL(string: "https://example.com/"))
+        #expect(HTMLUtilities.canonicalURL(root).absoluteString == "https://example.com/")
+    }
+
+    @Test("Empty <published/> does not overwrite valid <updated> date in Atom entries")
+    func emptyPublishedDoesNotOverwriteUpdatedDate() throws {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <title>Test</title>
+          <entry>
+            <title>Updated Only Entry</title>
+            <link rel="alternate" href="https://example.com/updated-only" />
+            <updated>2026-12-09T12:00:00Z</updated>
+            <published></published>
+          </entry>
+        </feed>
+        """
+        let source = try #require(DefaultSources.all.first { $0.id == "the-verge-ai" })
+        let articles = try FeedParser.parse(data: Data(xml.utf8), source: source)
+
+        #expect(articles.count == 1)
+        #expect(articles[0].publishedAt == FeedParser.parseDate("2026-12-09T12:00:00Z"))
     }
 }

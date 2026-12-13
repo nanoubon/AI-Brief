@@ -73,13 +73,7 @@ public actor FeedAggregator {
     }
 
     public func fetchFeed(source: NewsSource) async throws -> [NewsArticle] {
-        let (data, response) = try await session.data(from: source.feedURL)
-        guard let http = response as? HTTPURLResponse else {
-            throw FeedAggregatorError.invalidResponse
-        }
-        guard (200...299).contains(http.statusCode) else {
-            throw FeedAggregatorError.httpStatus(http.statusCode)
-        }
+        let data = try await fetchHTTPData(from: source.feedURL)
         return try FeedParser.parse(data: data, source: source)
     }
 
@@ -93,6 +87,15 @@ public actor FeedAggregator {
             category: .industry,
             isCustom: true
         )
+        let data = try await fetchHTTPData(from: url)
+        let parsed = try FeedParser.parseWithMetadata(data: data, source: probeSource)
+        guard !parsed.articles.isEmpty else {
+            throw FeedParserError.emptyFeed
+        }
+        return (parsed.title, parsed.format, parsed.articles.count)
+    }
+
+    private func fetchHTTPData(from url: URL) async throws -> Data {
         let (data, response) = try await session.data(from: url)
         guard let http = response as? HTTPURLResponse else {
             throw FeedAggregatorError.invalidResponse
@@ -100,11 +103,7 @@ public actor FeedAggregator {
         guard (200...299).contains(http.statusCode) else {
             throw FeedAggregatorError.httpStatus(http.statusCode)
         }
-        let parsed = try FeedParser.parseWithMetadata(data: data, source: probeSource)
-        guard !parsed.articles.isEmpty else {
-            throw FeedParserError.emptyFeed
-        }
-        return (parsed.title, parsed.format, parsed.articles.count)
+        return data
     }
 
     public static func deduplicateAndSort(_ articles: [NewsArticle]) -> [NewsArticle] {

@@ -1,25 +1,22 @@
 import SwiftUI
 import AIBriefCore
 
-// MARK: - Cold-Start Launch Overlay (Static, Zero Animations)
+// MARK: - Cold-Start Launch Overlay
 
 public struct LaunchAuroraView: View {
     @Environment(\.colorScheme) private var scheme
     let completedCount: Int
     let totalCount: Int
     let activeSourceName: String
-    let reduceMotion: Bool
 
     public init(
         completedCount: Int,
         totalCount: Int,
-        activeSourceName: String,
-        reduceMotion: Bool = true
+        activeSourceName: String
     ) {
         self.completedCount = completedCount
         self.totalCount = totalCount
         self.activeSourceName = activeSourceName
-        self.reduceMotion = reduceMotion
     }
 
     public var body: some View {
@@ -61,16 +58,14 @@ public struct LaunchAuroraView: View {
     }
 }
 
-// MARK: - Static Editorial Skeleton Grid (Zero Shimmer)
+// MARK: - Static Editorial Skeleton Grid
 
 public struct EditorialSkeletonGrid: View {
     @Environment(\.colorScheme) private var scheme
     let layoutMode: FeedLayoutMode
-    let reduceMotion: Bool
 
-    public init(layoutMode: FeedLayoutMode, reduceMotion: Bool = true) {
+    public init(layoutMode: FeedLayoutMode) {
         self.layoutMode = layoutMode
-        self.reduceMotion = reduceMotion
     }
 
     public var body: some View {
@@ -153,7 +148,7 @@ public struct EditorialSkeletonGrid: View {
     }
 }
 
-// MARK: - Bottom-Anchored Sync Pill (Flat Opaque, Zero Animations)
+// MARK: - Bottom-Anchored Sync Pill
 
 public struct FloatingSyncPill: View {
     @Environment(\.colorScheme) private var scheme
@@ -167,7 +162,6 @@ public struct FloatingSyncPill: View {
     let translationCompleted: Int
     let translationTotal: Int
     let targetLanguageBadge: String
-    let reduceMotion: Bool
 
     public init(
         isSyncing: Bool,
@@ -178,8 +172,7 @@ public struct FloatingSyncPill: View {
         isTranslatingFeed: Bool = false,
         translationCompleted: Int = 0,
         translationTotal: Int = 0,
-        targetLanguageBadge: String = "TH",
-        reduceMotion: Bool = true
+        targetLanguageBadge: String = "TH"
     ) {
         self.isSyncing = isSyncing
         self.completedCount = completedCount
@@ -190,7 +183,6 @@ public struct FloatingSyncPill: View {
         self.translationCompleted = translationCompleted
         self.translationTotal = translationTotal
         self.targetLanguageBadge = targetLanguageBadge
-        self.reduceMotion = reduceMotion
     }
 
     public var body: some View {
@@ -290,11 +282,8 @@ public struct FloatingSyncPill: View {
 
 public struct ReaderSkeletonView: View {
     @Environment(\.colorScheme) private var scheme
-    let reduceMotion: Bool
 
-    public init(reduceMotion: Bool = true) {
-        self.reduceMotion = reduceMotion
-    }
+    public init() {}
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {

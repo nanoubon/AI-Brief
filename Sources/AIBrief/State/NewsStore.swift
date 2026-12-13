@@ -108,12 +108,7 @@ public final class NewsStore {
             if isFeedTranslationEnabled {
                 translateVisibleFeedCards()
             }
-            if isShowingTranslatedReader, let article = selectedArticle {
-                let key = translationKey(articleID: article.id, language: translationLanguage, engine: translationEngine)
-                if readerTranslations[key]?.isComplete != true {
-                    translateCurrentArticle()
-                }
-            }
+            refreshReaderTranslationForCurrentSettings()
         }
     }
 
@@ -168,6 +163,7 @@ public final class NewsStore {
     private var isBatchUpdatingFilter = false
     private var refreshGeneration: Int = 0
     private var refreshTask: Task<Void, Never>?
+    private var sourceChangeRefreshTask: Task<Void, Never>?
     private var readerTask: Task<Void, Never>?
     private var readerTranslationTask: Task<Void, Never>?
     private var feedTranslationTask: Task<Void, Never>?
@@ -207,13 +203,16 @@ public final class NewsStore {
         appearance.colorScheme
     }
 
-    public var syncProgress: Double {
-        guard totalSourceCount > 0 else { return 0 }
-        return min(1.0, Double(completedSourceCount) / Double(totalSourceCount))
-    }
-
     public var enabledSources: [NewsSource] {
         sources.filter(\.isEnabled)
+    }
+
+    public var activeSectionTitle: String {
+        if let sourceID = selectedSourceID,
+           let source = sources.first(where: { $0.id == sourceID }) {
+            return source.name
+        }
+        return selectedCategory.displayName
     }
 
     // MARK: - Memoized Derived Collections (O(1) View Reads)
@@ -257,6 +256,20 @@ public final class NewsStore {
         }
     }
 
+    private static func allStoriesCap(forSourceID sourceID: String) -> Int {
+        sourceID == "arxiv-cs-ai" ? 14 : 25
+    }
+
+    private static func isOrderedLatest(_ lhs: NewsArticle, _ rhs: NewsArticle) -> Bool {
+        if lhs.publishedAt != rhs.publishedAt {
+            return lhs.publishedAt > rhs.publishedAt
+        }
+        if lhs.title != rhs.title {
+            return lhs.title < rhs.title
+        }
+        return lhs.id < rhs.id
+    }
+
     private func recomputeDerivedState() {
         // 1. Update O(1) sidebar counters
         var catCounts: [NewsCategory: Int] = [
@@ -267,11 +280,9 @@ public final class NewsStore {
             catCounts[article.category, default: 0] += 1
             srcCounts[article.sourceID, default: 0] += 1
         }
-        // Match the balanced All Stories pool cap (arXiv cap=14, others cap=25)
-        // so the sidebar "All Stories" badge matches the masthead story count.
+        // Match the balanced All Stories pool cap so the sidebar badge matches the masthead story count.
         catCounts[.all] = srcCounts.reduce(0) { total, entry in
-            let cap = entry.key == "arxiv-cs-ai" ? 14 : 25
-            return total + min(entry.value, cap)
+            total + min(entry.value, Self.allStoriesCap(forSourceID: entry.key))
         }
         categoryCounts = catCounts
         sourceCounts = srcCounts
@@ -320,13 +331,13 @@ public final class NewsStore {
 
         switch sortOrder {
         case .latest:
-            pool.sort { $0.publishedAt > $1.publishedAt }
+            pool.sort(by: Self.isOrderedLatest)
         case .labsFirst:
             pool.sort { lhs, rhs in
                 let lhsLab = lhs.category == .modelsAndLabs
                 let rhsLab = rhs.category == .modelsAndLabs
                 if lhsLab != rhsLab { return lhsLab }
-                return lhs.publishedAt > rhs.publishedAt
+                return Self.isOrderedLatest(lhs, rhs)
             }
         }
 
@@ -335,7 +346,7 @@ public final class NewsStore {
         if selectedCategory == .all && selectedSourceID == nil && trimmedSearch.isEmpty {
             var perSourceCounts: [String: Int] = [:]
             pool = pool.filter { article in
-                let cap = article.sourceID == "arxiv-cs-ai" ? 14 : 25
+                let cap = Self.allStoriesCap(forSourceID: article.sourceID)
                 let current = perSourceCounts[article.sourceID, default: 0]
                 guard current < cap else { return false }
                 perSourceCounts[article.sourceID] = current + 1
@@ -376,11 +387,12 @@ public final class NewsStore {
                     let labSources: Set<String> = [
                         "openai-news", "google-deepmind", "google-ai-blog", "huggingface-blog", "nvidia-ai"
                     ]
-                    frontierLabHighlights = articles
-                        .filter { labSources.contains($0.sourceID) && !excluded.contains($0.id) }
-                        .sorted { $0.publishedAt > $1.publishedAt }
-                        .prefix(6)
-                        .map { $0 }
+                    frontierLabHighlights = Array(
+                        articles
+                            .filter { labSources.contains($0.sourceID) && !excluded.contains($0.id) }
+                            .sorted(by: Self.isOrderedLatest)
+                            .prefix(6)
+                    )
                 } else {
                     frontierLabHighlights = []
                 }
@@ -570,6 +582,7 @@ public final class NewsStore {
         newStoriesToastCount = nil
 
         let activeSources = sources.filter(\.isEnabled)
+        sourceErrors = [:]
         // Drop articles of sources that were turned off or removed; the refresh merges onto what remains.
         let enabledIDs = Set(activeSources.map(\.id))
         let kept = FeedAggregator.merge(articles, keepingSourceIDs: enabledIDs)
@@ -589,7 +602,6 @@ public final class NewsStore {
         completedSourceCount = 0
         totalSourceCount = activeSources.count
         activeSourceName = activeSources.first?.name ?? ""
-        sourceErrors = [:]
 
         let task = Task {
             let stream = await aggregator.streamArticles(from: activeSources)
@@ -913,6 +925,23 @@ public final class NewsStore {
         }
     }
 
+    private func refreshReaderTranslationForCurrentSettings() {
+        readerTranslationTask?.cancel()
+        isTranslatingReader = false
+        readerTranslationError = nil
+
+        if !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            recomputeDerivedState()
+        }
+
+        if isShowingTranslatedReader, let article = selectedArticle {
+            let key = translationKey(articleID: article.id, language: translationLanguage, engine: translationEngine)
+            if readerTranslations[key]?.isComplete != true {
+                translateCurrentArticle()
+            }
+        }
+    }
+
     public func changeTranslationLanguage(_ lang: TranslationTargetLanguage) {
         guard translationLanguage != lang else { return }
         translationLanguage = lang
@@ -920,12 +949,7 @@ public final class NewsStore {
         if isFeedTranslationEnabled {
             translateVisibleFeedCards()
         }
-        if isShowingTranslatedReader, let article = selectedArticle {
-            let key = translationKey(articleID: article.id, language: lang, engine: translationEngine)
-            if readerTranslations[key]?.isComplete != true {
-                translateCurrentArticle()
-            }
-        }
+        refreshReaderTranslationForCurrentSettings()
     }
 
     public func requestLanguagePackDownload() {
@@ -1130,14 +1154,24 @@ public final class NewsStore {
 
     // MARK: - Sources Management
 
-    public func toggleSourceEnabled(_ sourceID: String) {
-        guard let idx = sources.firstIndex(where: { $0.id == sourceID }) else { return }
-        sources[idx].isEnabled.toggle()
-        enqueueSourcesSave()
-        Task {
+    private func scheduleRefreshAfterSourceChange() {
+        sourceChangeRefreshTask?.cancel()
+        sourceChangeRefreshTask = Task {
             await sourcesSaveTask?.value
+            guard !Task.isCancelled else { return }
             await refreshAll()
         }
+    }
+
+    public func setSourceEnabled(_ sourceID: String, isEnabled: Bool) {
+        guard let idx = sources.firstIndex(where: { $0.id == sourceID }),
+              sources[idx].isEnabled != isEnabled else { return }
+        sources[idx].isEnabled = isEnabled
+        if !isEnabled && selectedSourceID == sourceID {
+            selectedSourceID = nil
+        }
+        enqueueSourcesSave()
+        scheduleRefreshAfterSourceChange()
     }
 
     public func addCustomSource(urlString: String, category: NewsCategory) async throws -> NewsSource {
@@ -1146,27 +1180,32 @@ public final class NewsStore {
             throw NSError(domain: "AIBrief", code: 1, userInfo: [NSLocalizedDescriptionKey: "Please enter a valid http:// or https:// RSS/Atom URL."])
         }
 
+        let canonicalCandidate = HTMLUtilities.canonicalURL(url)
+        if sources.contains(where: { HTMLUtilities.canonicalURL($0.feedURL) == canonicalCandidate }) {
+            throw NSError(domain: "AIBrief", code: 2, userInfo: [NSLocalizedDescriptionKey: "This RSS feed is already in your sources list."])
+        }
+
         let probe = try await aggregator.validateCustomFeed(url: url)
         let host = url.host ?? "Custom Feed"
         let homeURL = URL(string: "\(scheme)://\(host)") ?? url
+        let normalizedCategory: NewsCategory = (category == .all || category == .saved) ? .industry : category
         let newSource = NewsSource(
             id: "custom-\(HTMLUtilities.fnv1a64Hex(url.absoluteString))",
             name: probe.title,
             feedURL: url,
             homepageURL: homeURL,
             format: probe.format,
-            category: category == .all || category == .saved ? .industry : category,
+            category: normalizedCategory,
             isEnabled: true,
             isCustom: true,
-            brandHex: category.accentHex
+            brandHex: normalizedCategory.accentHex
         )
 
-        if !sources.contains(where: { $0.feedURL == url }) {
-            sources.append(newSource)
-            enqueueSourcesSave()
-            await sourcesSaveTask?.value
-            await refreshAll()
-        }
+        sources.append(newSource)
+        enqueueSourcesSave()
+        sourceChangeRefreshTask?.cancel()
+        await sourcesSaveTask?.value
+        await refreshAll()
         return newSource
     }
 
@@ -1176,10 +1215,7 @@ public final class NewsStore {
             selectedSourceID = nil
         }
         enqueueSourcesSave()
-        Task {
-            await sourcesSaveTask?.value
-            await refreshAll()
-        }
+        scheduleRefreshAfterSourceChange()
     }
 
     public func openSettings(tab: SettingsTab = .appearance) {
@@ -1191,9 +1227,5 @@ public final class NewsStore {
         performAnimated(AnimaMotion.snappySpring) {
             appearance = currentScheme == .dark ? .light : .dark
         }
-    }
-
-    public func cycleAppearance() {
-        cycleAppearance(currentScheme: appearance == .light ? .light : .dark)
     }
 }

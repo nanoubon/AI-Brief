@@ -54,7 +54,7 @@ public actor ReaderContentExtractor {
                     }
 
                     if !Task.isCancelled, !data.isEmpty {
-                        let html = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+                        let html = String(decoding: data, as: UTF8.self)
                         let extracted = Self.extract(html: html, url: article.link, fallbackArticle: article)
                         if extracted.extractionSucceeded {
                             storeCached(extracted, for: article.id)
@@ -67,6 +67,10 @@ public actor ReaderContentExtractor {
                     Self.logger.debug("Reader download failed for \(article.link.host ?? "unknown", privacy: .public): \(error.localizedDescription, privacy: .public)")
                 }
             }
+        }
+
+        guard !Task.isCancelled else {
+            return Self.fallbackDocument(for: article)
         }
 
         if let rawHTML = article.rawHTMLContent, !rawHTML.isEmpty {

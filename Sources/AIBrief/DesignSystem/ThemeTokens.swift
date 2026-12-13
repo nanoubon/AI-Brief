@@ -114,20 +114,12 @@ public enum AnimaPalette {
     public static let heroCtaInk = Color(hex: "#151311")
     public static let bookmarkActiveOnPhoto = Color(hex: "#F2C46B")
 
-    public static func canvasBase(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: "#100F0E") : Color(hex: "#F4F1EA")
-    }
-
     public static func readerSurface(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(hex: "#161513") : Color(hex: "#FFFDF9")
     }
 
     public static func sidebarSurface(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(hex: "#141311") : Color(hex: "#F9F7F2")
-    }
-
-    public static func heroScrimBottom(_ scheme: ColorScheme) -> Color {
-        Color(hex: "#0A0908").opacity(0.94)
     }
 
     public static func artBaseDark(_ scheme: ColorScheme) -> Color {
@@ -138,20 +130,12 @@ public enum AnimaPalette {
         scheme == .dark ? Color(hex: "#171513") : Color(hex: "#E2DCD1")
     }
 
-    public static func artGlyphInk(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white : Color(hex: "#1E293B")
-    }
-
     public static func elevatedSurface(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(hex: "#1E1C1A") : Color(hex: "#FFFFFF")
     }
 
     public static func codeBlockSurface(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(hex: "#0D0C0B") : Color(hex: "#F2EEE6")
-    }
-
-    public static func cardTint(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: "#1A1917") : Color(hex: "#FFFDF9")
     }
 
     /// Fully opaque card surface for zero alpha-blending overdraw while scrolling.
@@ -348,13 +332,10 @@ private enum AIBriefBrandMarkAsset {
 }
 
 public struct AnimaAppIconMark: View {
-    @Environment(\.colorScheme) private var scheme
     let size: CGFloat
-    let showsShadow: Bool
 
-    public init(size: CGFloat = 34, showsShadow: Bool = false) {
+    public init(size: CGFloat = 34) {
         self.size = size
-        self.showsShadow = showsShadow
     }
 
     public var body: some View {
@@ -441,7 +422,6 @@ public struct AnimaGlassSurfaceModifier: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     let cornerRadius: CGFloat
     let tint: Color?
-    let interactive: Bool
     let isHighlighted: Bool
 
     public func body(content: Content) -> some View {
@@ -501,32 +481,16 @@ public struct AnimaEditorialCardSurfaceModifier: ViewModifier {
     }
 }
 
-public struct AnimaGlassContainer<Content: View>: View {
-    let spacing: CGFloat
-    @ViewBuilder let content: () -> Content
-
-    public init(spacing: CGFloat = 10, @ViewBuilder content: @escaping () -> Content) {
-        self.spacing = spacing
-        self.content = content
-    }
-
-    public var body: some View {
-        content()
-    }
-}
-
 public extension View {
     func animaGlassSurface(
         cornerRadius: CGFloat = AnimaRadius.md,
         tint: Color? = nil,
-        interactive: Bool = false,
         isHighlighted: Bool = false
     ) -> some View {
         modifier(
             AnimaGlassSurfaceModifier(
                 cornerRadius: cornerRadius,
                 tint: tint,
-                interactive: interactive,
                 isHighlighted: isHighlighted
             )
         )

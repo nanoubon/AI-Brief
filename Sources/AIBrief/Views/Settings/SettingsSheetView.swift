@@ -32,7 +32,7 @@ public struct SettingsSheetView: View {
         VStack(spacing: 0) {
             HStack(spacing: AnimaSpacing.md) {
                 HStack(spacing: AnimaSpacing.xs) {
-                    AnimaAppIconMark(size: 24, showsShadow: false)
+                    AnimaAppIconMark(size: 24)
                     Text("Settings")
                         .font(AnimaTypography.sectionHeading)
                         .foregroundStyle(AnimaPalette.textPrimary(scheme))
@@ -61,8 +61,8 @@ public struct SettingsSheetView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(AnimaPalette.textSecondary(scheme))
                 }
-                .buttonStyle(AnimaIconButtonStyle(size: 30, reduceMotion: reduced))
-                .animaGlassSurface(cornerRadius: AnimaRadius.pill, interactive: true)
+                .buttonStyle(AnimaIconButtonStyle(size: 30))
+                .animaGlassSurface(cornerRadius: AnimaRadius.pill)
                 .accessibilityLabel("Close settings")
                 .keyboardShortcut(.escape, modifiers: [])
                 .help("Close Settings (Esc)")
@@ -87,7 +87,8 @@ public struct SettingsSheetView: View {
             }
         }
         .frame(minWidth: 680, idealWidth: 740, minHeight: 520, idealHeight: 580)
-        .background(AmbientAuroraBackground(reduceMotion: true))
+        .environment(\.animaReduceMotion, reduced)
+        .background(AmbientAuroraBackground())
         .onAppear {
             selectedTab = store.settingsInitialTab
             Task { await store.refreshOfflineEngineStatus() }
@@ -163,7 +164,7 @@ public struct SettingsSheetView: View {
                             .animaCardSurface(cornerRadius: AnimaRadius.sm, isHighlighted: isSelected, isSelected: isSelected)
                             .contentShape(RoundedRectangle(cornerRadius: AnimaRadius.sm, style: .continuous))
                         }
-                        .buttonStyle(AnimaPressableButtonStyle(reduceMotion: reduced))
+                        .buttonStyle(AnimaPressableButtonStyle())
                         .accessibilityLabel(option.displayName)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
@@ -194,7 +195,7 @@ public struct SettingsSheetView: View {
                             .animaCardSurface(cornerRadius: AnimaRadius.sm, isHighlighted: isSelected, isSelected: isSelected)
                             .contentShape(RoundedRectangle(cornerRadius: AnimaRadius.sm, style: .continuous))
                         }
-                        .buttonStyle(AnimaPressableButtonStyle(reduceMotion: reduced))
+                        .buttonStyle(AnimaPressableButtonStyle())
                         .accessibilityLabel(mode.displayName)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
@@ -284,7 +285,7 @@ public struct SettingsSheetView: View {
                         .background(Capsule().fill(AnimaPalette.accentButtonFill(scheme)))
                         .contentShape(Capsule())
                     }
-                    .buttonStyle(AnimaPressableButtonStyle(reduceMotion: reduced))
+                    .buttonStyle(AnimaPressableButtonStyle())
                 }
             }
 
@@ -322,7 +323,7 @@ public struct SettingsSheetView: View {
                             .animaCardSurface(cornerRadius: AnimaRadius.sm, isHighlighted: isSelected, isSelected: isSelected)
                             .contentShape(RoundedRectangle(cornerRadius: AnimaRadius.sm, style: .continuous))
                         }
-                        .buttonStyle(AnimaPressableButtonStyle(reduceMotion: reduced))
+                        .buttonStyle(AnimaPressableButtonStyle())
                         .accessibilityLabel("\(lang.englishName) (\(lang.nativeName))")
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
@@ -364,7 +365,7 @@ public struct SettingsSheetView: View {
                             .animaCardSurface(cornerRadius: AnimaRadius.sm, isHighlighted: isSelected, isSelected: isSelected)
                             .contentShape(RoundedRectangle(cornerRadius: AnimaRadius.sm, style: .continuous))
                         }
-                        .buttonStyle(AnimaPressableButtonStyle(reduceMotion: reduced))
+                        .buttonStyle(AnimaPressableButtonStyle())
                         .accessibilityLabel(engine.displayName)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
@@ -541,14 +542,14 @@ public struct SettingsSheetView: View {
                                         .font(.system(size: 12))
                                         .foregroundStyle(AnimaPalette.statusDanger(scheme))
                                 }
-                                .buttonStyle(AnimaIconButtonStyle(size: 30, reduceMotion: reduced))
+                                .buttonStyle(AnimaIconButtonStyle(size: 30))
                                 .accessibilityLabel("Remove \(source.name)")
                                 .help("Remove custom feed")
                             }
 
                             Toggle("Enable \(source.name)", isOn: Binding(
                                 get: { source.isEnabled },
-                                set: { _ in store.toggleSourceEnabled(source.id) }
+                                set: { isEnabled in store.setSourceEnabled(source.id, isEnabled: isEnabled) }
                             ))
                             .labelsHidden()
                             .toggleStyle(.switch)
