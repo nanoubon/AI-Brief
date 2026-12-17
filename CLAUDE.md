@@ -13,7 +13,10 @@ Rust is installed via keg-only rustup, so put it on PATH first:
 ```bash
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 cargo test --workspace                     # core tests (ported from the Swift suite)
+cargo test -p aibrief-core --test feed     # one test file (feed, html, reader, store, real_data)
+cargo test -p aibrief-core --test feed <name>        # one test by name substring
 cargo run --release --example sync -p aibrief-core   # live fetch of all default sources
+cargo run --example readerdump -p aibrief-core -- <dir>  # dump extractor output for <dir>/NAME.html + NAME.url pages
 cd app && npm install
 npm run check && npm run build             # frontend type check + build
 node scripts/feed-check.ts                 # assert self-check for src/lib/feed.ts
