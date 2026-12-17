@@ -48,6 +48,23 @@ class FeedLogicTest {
         assertEquals(Count(20, 20), counts.sources["arxiv-cs-ai"])
     }
 
+    @Test fun markAllReadTargetsFilteredUnread() {
+        val research = filterArticles(articles, none, base.copy(category = NewsCategory.Research))
+        val ids = unreadIds(research, setOf("1", "28"))
+        assertEquals("only unread in view, not other categories", 19, ids.size)
+        assertEquals(false, "1" in ids || "28" in ids)
+        val bm = BookmarkSnapshot(listOf("28", "99"), mapOf("99" to art("99", sourceId = "removed")))
+        val saved = filterArticles(articles, bm, base.copy(category = NewsCategory.Saved))
+        assertEquals("saved view includes archived snapshots", listOf("99"), unreadIds(saved, setOf("28")))
+    }
+
+    @Test fun toggleBookmark() {
+        val on = toggledBookmark(none, lab)
+        assertEquals(listOf("28"), on.bookmarkedIds)
+        assertEquals(lab, on.savedArticles["28"])
+        assertEquals(none, toggledBookmark(on, lab))
+    }
+
     @Test fun relative() {
         val now = Instant.parse("2026-02-01T00:00:00Z").toEpochMilli()
         assertEquals("Just now", relativeTime("2026-01-31T23:59:30Z", now))

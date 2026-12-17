@@ -74,6 +74,14 @@ fun filterArticles(articles: List<NewsArticle>, bookmarks: BookmarkSnapshot, f: 
     return if (f.category == NewsCategory.All && f.sourceId == null && needle.isEmpty()) capPerSource(pool) else pool
 }
 
+/** Mark All Read targets: the unread articles of the current (filtered) view, as desktop markAllRead. */
+fun unreadIds(view: List<NewsArticle>, readIds: Set<String>): List<String> = view.filter { it.id !in readIds }.map { it.id }
+
+/** Optimistic local copy of the bridge's toggle_bookmark; the bridge's reply replaces it. */
+fun toggledBookmark(b: BookmarkSnapshot, a: NewsArticle): BookmarkSnapshot =
+    if (a.id in b.bookmarkedIds) BookmarkSnapshot(b.bookmarkedIds - a.id, b.savedArticles - a.id)
+    else BookmarkSnapshot(b.bookmarkedIds + a.id, b.savedArticles + (a.id to a))
+
 /** Badges: per category (All uses the same per-source cap as the feed) and per source. */
 fun countArticles(articles: List<NewsArticle>, bookmarks: BookmarkSnapshot, readIds: Set<String>): Counts {
     val categories = CATEGORY_ORDER.associateWithTo(LinkedHashMap()) { Count() }

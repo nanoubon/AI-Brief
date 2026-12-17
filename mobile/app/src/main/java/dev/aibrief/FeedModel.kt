@@ -2,6 +2,7 @@ package dev.aibrief
 
 import android.app.Application
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,12 +11,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import uniffi.aibrief_bridge.Bridge
 import uniffi.aibrief_bridge.SyncListener
@@ -75,9 +79,11 @@ class FeedModel(private val app: Application) : AndroidViewModel(app) {
     var loadingReader by mutableStateOf(false); private set
     var newStories by mutableStateOf<Int?>(null); private set
     var now by mutableLongStateOf(System.currentTimeMillis()); private set
+    var undoIds by mutableStateOf<List<String>?>(null); private set // last Mark All Read, undoable for 4.5 s
 
     val filtered by derivedStateOf { filterArticles(articles, bookmarks, Filter(category, sourceId, searchQuery, sortOrder)) }
     val counts by derivedStateOf { countArticles(articles, bookmarks, readIds) }
+    val unreadInView by derivedStateOf { unreadIds(filtered, readIds) }
     val enabledSources by derivedStateOf { sources.filter { it.isEnabled } }
     val coldStart by derivedStateOf { articles.isEmpty() && (!bootstrapped || sync?.syncing != false) }
 
@@ -86,6 +92,8 @@ class FeedModel(private val app: Application) : AndroidViewModel(app) {
     private var searchJob: Job? = null
     private var toastJob: Job? = null
     private var readerJob: Job? = null
+    private var undoJob: Job? = null
+    private val writes = Mutex() // IO is multi-threaded: serialize writes so the last bridge reply is the newest state
     private var watchingSync = false // a ViewModel created after a sync finished must not replay its toast
 
     init {
@@ -173,11 +181,57 @@ class FeedModel(private val app: Application) : AndroidViewModel(app) {
         loadingReader = false
     }
 
+    /** Optimistic; the bridge's reply (the full read-id list) replaces it. On failure only these ids roll back. */
     fun setRead(ids: List<String>, isRead: Boolean) {
-        viewModelScope.launch { readIds = io { BridgeJson.decodeFromString<List<String>>(it.setRead(ids, isRead)) }.toSet() }
+        val before = readIds
+        readIds = if (isRead) readIds + ids else readIds - ids.toSet()
+        viewModelScope.launch {
+            try {
+                readIds = write { BridgeJson.decodeFromString<List<String>>(it.setRead(ids, isRead)) }.toSet()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                readIds = readIds - ids.toSet() + ids.filter { it in before }
+                fail("Couldn't update read state", e)
+            }
+        }
     }
 
     fun toggleBookmark(article: NewsArticle) {
-        viewModelScope.launch { bookmarks = io { BridgeJson.decodeFromString(it.toggleBookmark(article.id)) } }
+        bookmarks = toggledBookmark(bookmarks, article)
+        viewModelScope.launch {
+            try {
+                bookmarks = write { BridgeJson.decodeFromString(it.toggleBookmark(article.id)) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                bookmarks = toggledBookmark(bookmarks, article)
+                fail("Couldn't update bookmark", e)
+            }
+        }
+    }
+
+    fun markAllRead() {
+        val ids = unreadInView
+        if (ids.isEmpty()) return
+        setRead(ids, true)
+        undoIds = ids
+        undoJob?.cancel()
+        undoJob = viewModelScope.launch { delay(4500); undoIds = null }
+    }
+
+    fun undoMarkAllRead() {
+        undoIds?.let { setRead(it, false) }
+        dismissUndo()
+    }
+
+    fun dismissUndo() {
+        undoJob?.cancel()
+        undoIds = null
+    }
+
+    private suspend fun <T> write(block: (Bridge) -> T): T = writes.withLock { io(block) }
+
+    private fun fail(message: String, e: Exception) {
+        Log.e(TAG, message, e)
+        Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
     }
 }

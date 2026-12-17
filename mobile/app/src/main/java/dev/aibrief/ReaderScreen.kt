@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -78,11 +79,13 @@ fun ReaderScreen(model: FeedModel, article: NewsArticle) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(article.sourceName, maxLines = 1) },
+                title = { Text(article.sourceName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = model::closeReader) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to feed") }
                 },
                 actions = {
+                    BookmarkButton(model, article)
+                    ReadButton(model, article)
                     TextButton(
                         onClick = { model.readerFontSize-- },
                         enabled = model.readerFontSize > 14,

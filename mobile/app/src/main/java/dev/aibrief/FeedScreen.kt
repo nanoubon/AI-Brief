@@ -26,7 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
@@ -45,7 +47,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -66,6 +70,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
@@ -98,6 +103,12 @@ fun FeedScreen(model: FeedModel, listState: LazyListState) {
         val n = model.newStories ?: return@LaunchedEffect
         snackbar.showSnackbar(if (n == 1) "1 new story" else "$n new stories")
     }
+    LaunchedEffect(model.undoIds) {
+        val ids = model.undoIds ?: return@LaunchedEffect // null after 4.5 s cancels this effect, which dismisses the snackbar
+        snackbar.currentSnackbarData?.dismiss()
+        val r = snackbar.showSnackbar("Marked ${ids.size} as read", actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
+        if (r == SnackbarResult.ActionPerformed) model.undoMarkAllRead() else model.dismissUndo()
+    }
     // Navigation changes start at the top of the feed (desktop's scroll reset).
     LaunchedEffect(model.category, model.sourceId, model.sortOrder) { listState.scrollToItem(0) }
 
@@ -122,6 +133,11 @@ fun FeedScreen(model: FeedModel, listState: LazyListState) {
                             }
                         } else {
                             IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, contentDescription = "Search") }
+                            if (model.unreadInView.isNotEmpty()) {
+                                IconButton(onClick = model::markAllRead) {
+                                    Icon(painterResource(R.drawable.ic_done_all), contentDescription = "Mark all as read")
+                                }
+                            }
                             IconButton(onClick = model::refresh, enabled = sync?.syncing != true) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Refresh feeds")
                             }
@@ -321,6 +337,8 @@ private fun ArticleCard(article: NewsArticle, model: FeedModel, onClick: () -> U
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                ReadButton(model, article)
+                BookmarkButton(model, article)
             }
             Text(
                 article.title,
@@ -341,6 +359,31 @@ private fun ArticleCard(article: NewsArticle, model: FeedModel, onClick: () -> U
                 )
             }
         }
+    }
+}
+
+/** Shared by the card meta row and the reader top bar. */
+@Composable
+fun ReadButton(model: FeedModel, article: NewsArticle) {
+    val isRead = article.id in model.readIds
+    IconButton(onClick = { model.setRead(listOf(article.id), !isRead) }) {
+        Icon(
+            if (isRead) Icons.Default.MailOutline else Icons.Default.Check,
+            contentDescription = if (isRead) "Mark as unread" else "Mark as read",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+fun BookmarkButton(model: FeedModel, article: NewsArticle) {
+    val saved = article.id in model.bookmarks.bookmarkedIds
+    IconButton(onClick = { model.toggleBookmark(article) }) {
+        Icon(
+            painterResource(if (saved) R.drawable.ic_bookmark else R.drawable.ic_bookmark_border),
+            contentDescription = if (saved) "Remove bookmark" else "Bookmark",
+            tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
