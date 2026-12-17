@@ -8,3 +8,4 @@ node_modules/
 desktop/app/src-tauri/gen/
 desktop/app/dist/
 desktop/app/src-tauri/binaries/
+.idea/

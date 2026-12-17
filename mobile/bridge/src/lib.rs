@@ -18,7 +18,9 @@ use state::App;
 
 uniffi::setup_scaffolding!();
 
+// flat_error: Kotlin gets Failed(message) via Display; a `message` field would clash with Throwable.message.
 #[derive(Debug, uniffi::Error)]
+#[uniffi(flat_error)]
 pub enum BridgeError {
     Failed { message: String },
 }
@@ -136,4 +138,17 @@ impl Bridge {
     pub fn remove_custom_source(&self, source_id: String) -> Result<String, BridgeError> {
         json(&state::remove_custom_source(&self.app, source_id))
     }
+}
+
+/// Called once from `dev.aibrief.TlsInit.init(context)` before any network use; without it
+/// rustls-platform-verifier panics on the first HTTPS request.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_aibrief_TlsInit_init<'l>(
+    mut env: jni::EnvUnowned<'l>,
+    _class: jni::objects::JClass<'l>,
+    context: jni::objects::JObject<'l>,
+) {
+    env.with_env(|env| rustls_platform_verifier::android::init_with_env(env, context))
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>();
 }

@@ -23,6 +23,8 @@ version = "0.1.0"
 dependencies = [
  "aibrief-core",
  "chrono",
+ "jni",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "tempfile",
