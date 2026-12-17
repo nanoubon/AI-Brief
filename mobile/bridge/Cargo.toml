@@ -1,0 +1,28 @@
+[package]
+name = "aibrief-bridge"
+version = "0.1.0"
+description = "UniFFI bridge from the AI Brief Rust core to the Android app"
+edition = "2021"
+
+# Standalone: not part of the desktop workspace, keeps its own Cargo.lock.
+[workspace]
+
+[lib]
+name = "aibrief_bridge"
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+aibrief-core = { path = "../../desktop/core" }
+uniffi = { version = "0.33", features = ["cli"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+chrono = "0.4"
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"
