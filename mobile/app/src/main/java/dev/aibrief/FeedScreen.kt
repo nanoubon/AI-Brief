@@ -31,12 +31,14 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -122,7 +124,13 @@ fun FeedScreen(model: FeedModel, listState: LazyListState) {
                         } else {
                             Column {
                                 Text("AI Brief", fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold)
-                                Text(syncLine(model), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    syncLine(model),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     },
@@ -140,6 +148,9 @@ fun FeedScreen(model: FeedModel, listState: LazyListState) {
                             }
                             IconButton(onClick = model::refresh, enabled = sync?.syncing != true) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Refresh feeds")
+                            }
+                            IconButton(onClick = model::openSettings) {
+                                Icon(Icons.Default.Settings, contentDescription = "Settings")
                             }
                         }
                     },
@@ -249,7 +260,7 @@ private fun Filters(model: FeedModel, onOpenSources: () -> Unit) {
                 )
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     SortOrder.entries.forEach { order ->
-                        DropdownMenuItem(text = { Text(order.label) }, onClick = { model.sortOrder = order; open = false })
+                        DropdownMenuItem(text = { Text(order.label) }, onClick = { model.setSortOrder(order); open = false })
                     }
                 }
             }
@@ -286,6 +297,17 @@ private fun SourceSheet(model: FeedModel, onDismiss: () -> Unit) {
                         else Text(badge(model.counts.sources[src.id]), style = MaterialTheme.typography.labelMedium)
                     },
                     modifier = Modifier.clickable { model.selectFilter(NewsCategory.All, src.id); onDismiss() },
+                )
+            }
+            item(key = "manage-sources") {
+                HorizontalDivider()
+                ListItem(
+                    leadingContent = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    headlineContent = { Text("Manage sources") },
+                    modifier = Modifier.clickable {
+                        onDismiss()
+                        model.openSettings()
+                    },
                 )
             }
         }
@@ -403,23 +425,40 @@ private fun SkeletonCard() {
 @Composable
 private fun EmptyState(model: FeedModel) {
     val saved = model.category == NewsCategory.Saved
+    val allOff = !saved && model.enabledSources.isEmpty()
     Column(
         Modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(if (saved) "No saved stories yet" else "Nothing matches", style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif)
         Text(
-            if (saved) "Bookmark articles from the feed to build your personal AI reading list."
-            else "Try clearing your search query or refreshing the RSS feeds.",
+            when {
+                saved -> "No saved stories yet"
+                allOff -> "All sources are off"
+                else -> "Nothing matches"
+            },
+            style = MaterialTheme.typography.titleLarge,
+            fontFamily = FontFamily.Serif,
+        )
+        Text(
+            when {
+                saved -> "Bookmark articles from the feed to build your personal AI reading list."
+                allOff -> "Enable at least one RSS feed in Settings to see stories here."
+                else -> "Try clearing your search query or refreshing the RSS feeds."
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (model.searchInput.isNotEmpty() || model.category != NewsCategory.All || model.sourceId != null) {
-                Button(onClick = model::clearFilters) { Text("Clear Filters") }
+            if (allOff) {
+                Button(onClick = model::openSettings) { Text("Open Settings") }
+            } else {
+                if (model.searchInput.isNotEmpty() || model.category != NewsCategory.All || model.sourceId != null) {
+                    Button(onClick = model::clearFilters) { Text("Clear Filters") }
+                }
+                OutlinedButton(onClick = model::refresh) { Text("Refresh RSS") }
             }
-            OutlinedButton(onClick = model::refresh) { Text("Refresh RSS") }
         }
     }
 }

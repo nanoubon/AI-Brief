@@ -87,13 +87,13 @@ fun ReaderScreen(model: FeedModel, article: NewsArticle) {
                     BookmarkButton(model, article)
                     ReadButton(model, article)
                     TextButton(
-                        onClick = { model.readerFontSize-- },
-                        enabled = model.readerFontSize > 14,
+                        onClick = { model.setReaderFontSize(model.readerFontSize - 1) },
+                        enabled = model.readerFontSize > MIN_READER_FONT_SIZE,
                         modifier = Modifier.semantics { contentDescription = "Smaller text" },
                     ) { Text("A-") }
                     TextButton(
-                        onClick = { model.readerFontSize++ },
-                        enabled = model.readerFontSize < 23,
+                        onClick = { model.setReaderFontSize(model.readerFontSize + 1) },
+                        enabled = model.readerFontSize < MAX_READER_FONT_SIZE,
                         modifier = Modifier.semantics { contentDescription = "Larger text" },
                     ) { Text("A+") }
                     IconButton(onClick = open) {

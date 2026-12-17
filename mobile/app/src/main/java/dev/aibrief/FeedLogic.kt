@@ -1,11 +1,31 @@
 package dev.aibrief
 
+import java.net.URI
 import java.text.Collator
 import java.time.Instant
 
 // Port of desktop/app/src/lib/feed.ts. Pure: no Android, no I/O. Keep the two in step.
 
 enum class SortOrder(val label: String) { Latest("Latest"), LabsFirst("Labs Priority") }
+
+val FEED_CATEGORIES = listOf(
+    NewsCategory.ModelsAndLabs,
+    NewsCategory.Research,
+    NewsCategory.Industry,
+    NewsCategory.DevOpenSource,
+)
+
+fun NewsCategory.wireName(): String = when (this) {
+    NewsCategory.All -> "all"
+    NewsCategory.ModelsAndLabs -> "modelsAndLabs"
+    NewsCategory.Research -> "research"
+    NewsCategory.Industry -> "industry"
+    NewsCategory.DevOpenSource -> "devOpenSource"
+    NewsCategory.Saved -> "saved"
+}
+
+fun feedHost(url: String): String =
+    runCatching { URI(url).host?.removePrefix("www.") }.getOrNull()?.takeIf { it.isNotBlank() } ?: url
 
 val CATEGORY_NAMES = mapOf(
     NewsCategory.All to "All Stories",

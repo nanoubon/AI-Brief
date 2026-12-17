@@ -1,5 +1,6 @@
 package dev.aibrief
 
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
@@ -70,5 +71,18 @@ class FeedLogicTest {
         assertEquals("Just now", relativeTime("2026-01-31T23:59:30Z", now))
         assertEquals("Yesterday", relativeTime("2026-01-31T00:00:00Z", now))
         assertEquals("3w ago", relativeTime("2026-01-11T00:00:00Z", now))
+    }
+
+    @Test fun categoryWireNamesMatchSerialization() {
+        for (cat in NewsCategory.entries) {
+            val serialized = BridgeJson.encodeToString(cat).trim('"')
+            assertEquals(serialized, cat.wireName())
+        }
+    }
+
+    @Test fun feedHostStripsWwwAndHandlesInvalidUrls() {
+        assertEquals("openai.com", feedHost("https://www.openai.com/blog/rss.xml"))
+        assertEquals("arxiv.org", feedHost("https://arxiv.org/rss/cs.AI"))
+        assertEquals("not a url", feedHost("not a url"))
     }
 }

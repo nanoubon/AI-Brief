@@ -67,13 +67,28 @@ class FeedModel(private val app: Application) : AndroidViewModel(app) {
     var sync by mutableStateOf<SyncStatus?>(null); private set
     var bootstrapped by mutableStateOf(false); private set
 
-    // Navigation / prefs (in memory for now)
+    private val prefs = PrefsStore(SharedPrefsStorage(app))
+    private val initialPrefs = prefs.load()
+
+    // Navigation / prefs
     var category by mutableStateOf(NewsCategory.All); private set
     var sourceId by mutableStateOf<String?>(null); private set
     var searchInput by mutableStateOf(""); private set
     private var searchQuery by mutableStateOf("") // debounced copy of searchInput
-    var sortOrder by mutableStateOf(SortOrder.Latest)
-    var readerFontSize by mutableIntStateOf(17)
+    private var _theme by mutableStateOf(initialPrefs.theme)
+    val theme: AppTheme get() = _theme
+    private var _sortOrder by mutableStateOf(initialPrefs.sortOrder)
+    val sortOrder: SortOrder get() = _sortOrder
+    private var _readerFontSize by mutableIntStateOf(initialPrefs.readerFontSize)
+    val readerFontSize: Int get() = _readerFontSize
+    var settingsOpen by mutableStateOf(false); private set
+    private var _customSourceUrl by mutableStateOf("")
+    val customSourceUrl: String get() = _customSourceUrl
+    private var _customSourceCategory by mutableStateOf(NewsCategory.Industry)
+    val customSourceCategory: NewsCategory get() = _customSourceCategory
+    var addingSource by mutableStateOf(false); private set
+    var addSourceError by mutableStateOf<String?>(null); private set
+    var settingsNotice by mutableStateOf<String?>(null); private set
     var selected by mutableStateOf<NewsArticle?>(null); private set
     var doc by mutableStateOf<ReaderDocument?>(null); private set
     var loadingReader by mutableStateOf(false); private set
@@ -221,6 +236,122 @@ class FeedModel(private val app: Application) : AndroidViewModel(app) {
     fun undoMarkAllRead() {
         undoIds?.let { setRead(it, false) }
         dismissUndo()
+    }
+
+    fun setTheme(value: AppTheme) {
+        _theme = value
+        prefs.saveTheme(value)
+    }
+
+    fun setSortOrder(value: SortOrder) {
+        _sortOrder = value
+        prefs.saveSortOrder(value)
+    }
+
+    fun setReaderFontSize(size: Int) {
+        val clamped = size.coerceIn(MIN_READER_FONT_SIZE, MAX_READER_FONT_SIZE)
+        _readerFontSize = clamped
+        prefs.saveReaderFontSize(clamped)
+    }
+
+    fun openSettings() {
+        settingsOpen = true
+    }
+
+    fun closeSettings() {
+        settingsOpen = false
+        addSourceError = null
+    }
+
+    fun consumeSettingsNotice() {
+        settingsNotice = null
+    }
+
+    fun setCustomSourceUrl(url: String) {
+        _customSourceUrl = url
+        addSourceError = null
+    }
+
+    fun setCustomSourceCategory(category: NewsCategory) {
+        _customSourceCategory = category
+    }
+
+    fun setSourceEnabled(sourceId: String, enabled: Boolean) {
+        val prev = sources.find { it.id == sourceId } ?: return
+        if (prev.isEnabled == enabled) return
+        sources = sources.map { if (it.id == sourceId) it.copy(isEnabled = enabled) else it }
+        if (!enabled && this.sourceId == sourceId) {
+            this.sourceId = null
+        }
+        viewModelScope.launch {
+            try {
+                val updated = write { BridgeJson.decodeFromString<List<NewsSource>>(it.setSourceEnabled(sourceId, enabled)) }
+                sources = updated
+                clearDisabledSourceFilter(updated)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                sources = sources.map { if (it.id == sourceId) it.copy(isEnabled = prev.isEnabled) else it }
+                fail("Couldn't update source", e)
+            }
+        }
+    }
+
+    fun addCustomSource() {
+        if (addingSource) return
+        val url = customSourceUrl.trim()
+        if (url.isEmpty()) {
+            addSourceError = "Please enter a valid http:// or https:// RSS/Atom URL."
+            return
+        }
+        addingSource = true
+        addSourceError = null
+        val existingIds = sources.mapTo(HashSet()) { it.id }
+        val category = customSourceCategory
+        viewModelScope.launch {
+            try {
+                // Network validation can take seconds; don't hold the short write mutex across it.
+                val updated = io { BridgeJson.decodeFromString<List<NewsSource>>(it.addCustomSource(url, category.wireName())) }
+                sources = updated
+                _customSourceUrl = ""
+                val added = updated.firstOrNull { it.id !in existingIds } ?: updated.lastOrNull()
+                settingsNotice = added?.let { "Added ${it.name}" } ?: "Source added"
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.w(TAG, "addCustomSource failed", e)
+                addSourceError = e.message?.takeIf { it.isNotBlank() } ?: "Couldn't add source"
+            } finally {
+                addingSource = false
+            }
+        }
+    }
+
+    fun removeCustomSource(source: NewsSource) {
+        if (!source.isCustom) return
+        sources = sources.filterNot { it.id == source.id }
+        if (this.sourceId == source.id) {
+            this.sourceId = null
+        }
+        viewModelScope.launch {
+            try {
+                val updated = write { BridgeJson.decodeFromString<List<NewsSource>>(it.removeCustomSource(source.id)) }
+                sources = updated
+                clearDisabledSourceFilter(updated)
+                settingsNotice = "Removed ${source.name}"
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (sources.none { it.id == source.id }) {
+                    sources = sources + source
+                }
+                fail("Couldn't remove source", e)
+            }
+        }
+    }
+
+    private fun clearDisabledSourceFilter(list: List<NewsSource>) {
+        val current = sourceId ?: return
+        if (list.none { it.id == current && it.isEnabled }) {
+            sourceId = null
+        }
     }
 
     fun dismissUndo() {
