@@ -5,6 +5,6 @@ build/
 xcuserdata/
 target/
 node_modules/
-app/src-tauri/gen/
-app/dist/
-app/src-tauri/binaries/
+desktop/app/src-tauri/gen/
+desktop/app/dist/
+desktop/app/src-tauri/binaries/

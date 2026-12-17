@@ -6,11 +6,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 AI Brief: a desktop news reader that aggregates AI-lab RSS/Atom feeds and extracts article text into a native reader. Rust core + Tauri v2 shell + Svelte 5/TypeScript frontend. (Rewritten from a SwiftUI app; the Swift version is in git history at `e6fdcb2`. On-device translation lives in a tiny Swift sidecar, `translator/`, because Apple's engines are Swift-only.)
 
+## Layout
+
+- **`desktop/`**: the whole current app (Cargo workspace root). All paths below are relative to it.
+- **`mobile/`**: reserved for the mobile app; empty for now.
+
 ## Commands
 
-Rust is installed via keg-only rustup, so put it on PATH first:
+Run these from `desktop/`. Rust is installed via keg-only rustup, so put it on PATH first:
 
 ```bash
+cd desktop
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 cargo test --workspace                     # core tests (ported from the Swift suite)
 cargo test -p aibrief-core --test feed     # one test file (feed, html, reader, store, real_data)
